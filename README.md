@@ -1,0 +1,154 @@
+# kubectl helm-failed
+
+A kubectl plugin that repairs a Helm release that failed because Kubernetes refused to patch a
+StatefulSet after you made a volume bigger in `volumeClaimTemplates`.
+
+## The problem
+
+Kubernetes forbids changing `volumeClaimTemplates` of a live StatefulSet. When a chart upgrade
+raises the size (for example 40Gi to 60Gi), `helm upgrade` fails:
+
+```
+cannot patch "logs-server" with kind StatefulSet: ... updates to statefulset spec for fields
+other than 'replicas', 'ordinals', 'template', ... are forbidden
+```
+
+The API rejects the whole patch, so the live StatefulSet is unchanged and only the Helm revision is
+`failed`. The usual hand fix is: expand the PVCs, delete the StatefulSet with `--cascade=orphan`,
+create it again with the new size. This plugin does exactly that, with checks and a backup.
+
+## When to use it, and when not
+
+Use it when the newest revision of a release is `failed` with the refused StatefulSet patch above,
+and only the **size** in `volumeClaimTemplates` differs.
+
+The plugin repairs **one kind of failure only**: the size in `volumeClaimTemplates`. Kubernetes forbids
+changing other fields of a live StatefulSet too (`selector`, `serviceName`, `podManagementPolicy`, the
+name, access modes, storage class or number of volume templates). Those need a decision of a person.
+The plugin compares the live StatefulSet with the manifest of the failed revision and marks each failed
+release as **fixable** or **not fixable** (with the fields that differ). A not fixable release is only shown,
+never changed.
+
+Do not use it when:
+- the failure is something else (an image that cannot be pulled, a timeout). It is listed as not fixable.
+- the new manifest differs in any immutable field other than the size. It is listed as not fixable, with the field names.
+- the StorageClass has `allowVolumeExpansion` off, or a PVC has no class, or a PVC is not `Bound`. It refuses.
+- you want to make a volume smaller. Kubernetes cannot; a PVC that is already larger is only noted.
+
+## How it works
+
+```
+Secrets owner=helm,status=failed  ->  newest revision per release  ->  menu (fzf or numbered)
+        ->  plan  ->  y/N  ->  1. expand PVCs (wait for status.capacity)
+                              2. save the LIVE StatefulSet to a backup file (mode 0600)
+                              3. delete it with --cascade=orphan (Pods and PVCs stay)
+                              4. create it again with the new sizes (it takes the Pods back)
+```
+
+The backup is taken from the live object, not from the manifest in the Helm record: the live one has
+the `meta.helm.sh/*` annotations and the `app.kubernetes.io/managed-by` label that Helm needs to accept
+it as its own. Only the sizes change. After the repair, run your deploy (`helm upgrade`, `helmfile
+apply`) again: there is no diff left and the release becomes `deployed`. The plugin cannot do this
+step, because your values live in your deploy tool.
+
+## Install
+
+| Way | Status |
+|---|---|
+| `go install github.com/zystem/kubectl-helm-failed/cmd/kubectl-helm_failed@latest`, then keep the binary on `PATH` | works with Go; no release was made yet |
+| krew (`kubectl krew install helm-failed`) | not yet: `.krew.yaml` is written, there is no release and the plugin is not in the index |
+
+kubectl finds the binary `kubectl-helm_failed` and runs it as `kubectl helm-failed`.
+
+## Try it
+
+Start with a dry run, which changes nothing:
+
+```bash
+kubectl helm-failed --dry-run
+```
+
+With one failed release it prints a plan like this (output of the plan code, from the unit tests;
+the plugin was **not run against a real cluster**):
+
+```
+Release monitoring/logs, revision 4 is failed:
+  Upgrade "logs" failed: cannot patch "logs-server" with kind StatefulSet: Forbidden
+
+StatefulSet monitoring/logs-server
+  template data                 40Gi -> 60Gi
+
+Steps:
+  1. expand PVC data-logs-server-0: 40Gi -> 60Gi (online, the Pod keeps running)
+  2. save the StatefulSet to a backup file
+  3. delete the StatefulSet with --cascade=orphan (the Pods and PVCs stay)
+  4. create it again from the backup with the new sizes (it takes the Pods back)
+```
+
+Then run it for real (it asks `Do it? [y/N]`; `--yes` skips the question):
+
+```bash
+kubectl helm-failed monitoring/logs
+```
+
+`--list` shows every failed release and whether the plugin can repair it (output from a real run on a
+test cluster, 2026-12-16; the long second line is cut here):
+
+```
+helmfail-test/a	revision 2	fixable	data 1Gi -> 2Gi
+helmfail-test/b	revision 2	not fixable	StatefulSet b refused: spec.serviceName is immutable: the new manifest changes more than the size of a volume; it differs in: spec.serviceName. ...
+```
+
+The error text of Helm contains a dump of the whole object and can be several hundred characters;
+the plugin shows a short form. `-v` adds the full text of Helm's error under each line.
+With several fixable releases a menu appears (fzf if it is on `PATH` and stdin is a terminal, otherwise a
+numbered list); not fixable ones are not in the menu.
+
+## Flags
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `[namespace/release]` | menu | repair this release, skip the menu |
+| `-n`, `--namespace` | all namespaces | look only in this namespace |
+| `--kubeconfig` | `$KUBECONFIG`, then `~/.kube/config` | kubeconfig file |
+| `--context` | current context | kubeconfig context |
+| `--list` | off | list failed releases, each marked fixable or not fixable |
+| `-v`, `--verbose` | off | also show the full error text of Helm |
+| `--dry-run` | off | only show the plan |
+| `--yes` | off | do not ask for confirmation |
+| `--backup-dir` | `$XDG_STATE_HOME/kubectl-helm-failed`, else `~/.local/state/kubectl-helm-failed` | where the backup goes |
+| `--timeout` | 10m | longest wait for each waiting step (PVC growth, StatefulSet gone, ready replicas) |
+| `--no-wait-ready` | off | do not wait for ready replicas at the end |
+| `version` | | print version and commit |
+
+## If something fails
+
+- **Timeout while a PVC grows**: nothing destructive has happened yet. Look at the PVC events
+  (`kubectl describe pvc`); some drivers need a Pod restart to finish the file system resize.
+- **Create fails after the delete**: the Pods and PVCs are still there. The error prints the backup path and
+  the `kubectl create -f` command. The backup holds the old sizes: put the new ones in
+  `volumeClaimTemplates` before you create it.
+
+## What was and was not run (2026-12-16)
+
+- Run: unit tests with a fake Kubernetes client (decoding of the release record, choice of the newest
+  revision, every refusal, the full repair including backup content and mode, a timeout, a failed create),
+  `go vet`, `go build`. Results are written as JUnit XML (`gotestsum --junitfile`).
+- Run on a real cluster (`admin@home`, a test namespace, StorageClass with expansion, 2026-12-16): the repair of
+  a release (PVC 1Gi to 2Gi online, the Pod was not restarted, the next `helm upgrade` made the release `deployed`),
+  `--list` with a fixable and a not fixable release, an explicit not fixable release (refused, exit 1).
+- **Not run**: the fzf menu, a PVC in Pending, a StorageClass without expansion on a real cluster (unit tests
+  only), krew install, a release.
+- `govulncheck` reports findings in the Go standard library of the installed Go 1.24.2 and in
+  `golang.org/x/net` through client-go; they are not fixed yet.
+
+## Development
+
+```bash
+go vet ./...
+go run gotest.tools/gotestsum@v1.12.0 --junitfile junit.xml -- ./...
+python3 -I tools/check_junit.py junit.xml
+```
+
+Release builds use one command line:
+`CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w -X main.version=$VER -X main.commit=$SHA" ./cmd/kubectl-helm_failed`.
