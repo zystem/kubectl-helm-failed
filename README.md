@@ -55,8 +55,19 @@ step, because your values live in your deploy tool.
 
 | Way | Status |
 |---|---|
-| `go install github.com/zystem/kubectl-helm-failed/cmd/kubectl-helm_failed@latest`, then keep the binary on `PATH` | works with Go; no release was made yet |
-| krew (`kubectl krew install helm-failed`) | not yet: `.krew.yaml` is written, there is no release and the plugin is not in the index |
+| krew: `kubectl krew install --manifest-url=https://github.com/zystem/kubectl-helm-failed/releases/download/v0.1.0/helm-failed.yaml` | the manifest is a release file; tested with a local archive; not run from the release URL |
+| krew index (`kubectl krew install helm-failed`) | not yet: the plugin is not submitted to the krew index |
+| archive from the GitHub release (linux and macOS, amd64 and arm64), put `kubectl-helm_failed` on `PATH` | the release carries signed provenance |
+| `go install github.com/zystem/kubectl-helm-failed/cmd/kubectl-helm_failed@v0.1.0` | works with Go 1.26 |
+
+Check an archive before you use it (needs `gh`):
+
+```bash
+gh attestation verify kubectl-helm_failed_v0.1.0_linux_amd64.tar.gz --repo zystem/kubectl-helm-failed
+```
+
+The attestation is GitHub's signed build provenance (SLSA Build L2 at most; L3 was not checked).
+Two builds of the same commit give the same archives (checked in CI).
 
 kubectl finds the binary `kubectl-helm_failed` and runs it as `kubectl helm-failed`.
 
@@ -145,8 +156,9 @@ numbered list); not fixable ones are not in the menu.
 
 ```bash
 go vet ./...
-go run gotest.tools/gotestsum@v1.13.0 --junitfile junit.xml -- ./...
-python3 -I tools/check_junit.py junit.xml
+J=$(mktemp -d)/junit.xml
+go run gotest.tools/gotestsum@v1.13.0 --junitfile "$J" -- ./...
+python3 -I tools/check_junit.py "$J"
 ```
 
 Release builds use one command line:

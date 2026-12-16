@@ -1,0 +1,38 @@
+name: release
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Build the archives from a clean tree (twice, compared)
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: python3 -I tools/release.py --version "$VERSION" --out "${{ runner.temp }}/dist" --check-reproducible
+      - name: Attest the provenance
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/dist/*.tar.gz
+      - name: Verify the attestation of every archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I tools/verify_release.py "${{ runner.temp }}/dist" "${{ github.repository }}"
+      - name: Keep the attestation bundle next to the files
+        run: cp -- "${{ steps.attest.outputs.bundle-path }}" "${{ runner.temp }}/dist/kubectl-helm_failed.intoto.jsonl"
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" "${{ runner.temp }}/dist"/* --title "$TAG" --notes-file CHANGELOG.md --verify-tag
