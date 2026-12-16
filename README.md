@@ -55,9 +55,9 @@ step, because your values live in your deploy tool.
 
 | Way | Status |
 |---|---|
-| krew: `kubectl krew install --manifest-url=https://github.com/zystem/kubectl-helm-failed/releases/download/v0.1.0/helm-failed.yaml` | the manifest is a release file; tested with a local archive; not run from the release URL |
+| krew: `kubectl krew install --manifest-url=https://github.com/zystem/kubectl-helm-failed/releases/download/v0.1.0/helm-failed.yaml` | the manifest is a release file; installed from this URL on 2026-12-17 |
 | krew index (`kubectl krew install helm-failed`) | not yet: the plugin is not submitted to the krew index |
-| archive from the GitHub release (linux and macOS, amd64 and arm64), put `kubectl-helm_failed` on `PATH` | the release carries signed provenance |
+| archive from the GitHub release (linux and macOS, amd64 and arm64), put `kubectl-helm_failed` on `PATH` | the release carries signed provenance; `gh attestation verify` passed on `linux_amd64` on 2026-12-17 |
 | `go install github.com/zystem/kubectl-helm-failed/cmd/kubectl-helm_failed@v0.1.0` | works with Go 1.26 |
 
 Check an archive before you use it (needs `gh`):
@@ -80,7 +80,7 @@ kubectl helm-failed --dry-run
 ```
 
 With one failed release it prints a plan like this (output of the plan code, from the unit tests;
-the plugin was **not run against a real cluster**):
+the real runs on a test cluster are listed at the end):
 
 ```
 Release monitoring/logs, revision 4 is failed:
@@ -140,16 +140,20 @@ numbered list); not fixable ones are not in the menu.
   the `kubectl create -f` command. The backup holds the old sizes: put the new ones in
   `volumeClaimTemplates` before you create it.
 
-## What was and was not run (2026-12-16)
+## What was and was not run (2026-12-17)
 
 - Run: unit tests with a fake Kubernetes client (decoding of the release record, choice of the newest
   revision, every refusal, the full repair including backup content and mode, a timeout, a failed create),
   `go vet`, `go build`. Results are written as JUnit XML (`gotestsum --junitfile`).
-- Run on a real cluster (`admin@home`, a test namespace, StorageClass with expansion, 2026-12-16): the repair of
+- Run on a real cluster (a home test cluster, a test namespace, StorageClass with expansion, 2026-12-16): the repair of
   a release (PVC 1Gi to 2Gi online, the Pod was not restarted, the next `helm upgrade` made the release `deployed`),
   `--list` with a fixable and a not fixable release, an explicit not fixable release (refused, exit 1).
+- Run on release v0.1.0 (2026-12-17): the release workflow (two builds compared, attestation made and verified);
+  SHA-256 of the `linux_amd64` archive against `sha256sums.txt`; `gh attestation verify` on it (exit 0, it prints
+  nothing when it is not run in a terminal); `kubectl krew install --manifest-url=...` and `kubectl helm-failed version`
+  (printed `v0.1.0` and the commit), then `kubectl krew uninstall`. Only `linux_amd64` was installed.
 - **Not run**: the fzf menu, a PVC in Pending, a StorageClass without expansion on a real cluster (unit tests
-  only), krew install, a release.
+  only), the macOS and arm64 archives, submission to the krew index.
 - `govulncheck ./...` with Go 1.26.12 (the version in `go.mod`) and `golang.org/x/net` v0.65.0: no vulnerabilities (2026-12-16).
 
 ## Development
