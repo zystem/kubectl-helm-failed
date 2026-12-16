@@ -1,0 +1,34 @@
+apiVersion: krew.googlecontainertools.github.com/v1alpha2
+kind: Plugin
+metadata:
+  name: helm-failed
+spec:
+  version: {{ .TagName }}
+  homepage: https://github.com/zystem/kubectl-helm-failed
+  shortDescription: Repair Helm releases that failed on a StatefulSet size change
+  description: |
+    Lists Helm releases whose newest revision is failed because Kubernetes refused to
+    patch a StatefulSet (a changed size in volumeClaimTemplates), and repairs the one you pick:
+    it expands the PVCs, then recreates the StatefulSet with --cascade=orphan, so the Pods
+    and the data stay. Run your deploy again afterwards.
+  caveats: |
+    The StatefulSet is deleted and created again (its Pods keep running). A backup of the
+    live object is written first, to $XDG_STATE_HOME/kubectl-helm-failed.
+    Use --dry-run to see the plan.
+  platforms:
+    - selector:
+        matchLabels: {os: linux, arch: amd64}
+      {{addURIAndSha "https://github.com/zystem/kubectl-helm-failed/releases/download/{{ .TagName }}/kubectl-helm_failed_{{ .TagName }}_linux_amd64.tar.gz" .TagName }}
+      bin: kubectl-helm_failed
+    - selector:
+        matchLabels: {os: linux, arch: arm64}
+      {{addURIAndSha "https://github.com/zystem/kubectl-helm-failed/releases/download/{{ .TagName }}/kubectl-helm_failed_{{ .TagName }}_linux_arm64.tar.gz" .TagName }}
+      bin: kubectl-helm_failed
+    - selector:
+        matchLabels: {os: darwin, arch: amd64}
+      {{addURIAndSha "https://github.com/zystem/kubectl-helm-failed/releases/download/{{ .TagName }}/kubectl-helm_failed_{{ .TagName }}_darwin_amd64.tar.gz" .TagName }}
+      bin: kubectl-helm_failed
+    - selector:
+        matchLabels: {os: darwin, arch: arm64}
+      {{addURIAndSha "https://github.com/zystem/kubectl-helm-failed/releases/download/{{ .TagName }}/kubectl-helm_failed_{{ .TagName }}_darwin_arm64.tar.gz" .TagName }}
+      bin: kubectl-helm_failed
