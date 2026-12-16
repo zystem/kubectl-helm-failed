@@ -139,8 +139,7 @@ numbered list); not fixable ones are not in the menu.
   `--list` with a fixable and a not fixable release, an explicit not fixable release (refused, exit 1).
 - **Not run**: the fzf menu, a PVC in Pending, a StorageClass without expansion on a real cluster (unit tests
   only), krew install, a release.
-- `govulncheck` reports findings in the Go standard library of the installed Go 1.24.2 and in
-  `golang.org/x/net` through client-go; they are not fixed yet.
+- `govulncheck ./...` with Go 1.26.12 (the version in `go.mod`) and `golang.org/x/net` v0.65.0: no vulnerabilities (2026-12-16).
 
 ## Development
 
