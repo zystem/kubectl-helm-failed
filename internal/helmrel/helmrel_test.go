@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -133,5 +134,14 @@ func TestFieldAndShort(t *testing.T) {
 	other := &Release{Description: strings.Repeat("timed out ", 40)}
 	if s := other.Short(); len(s) > 125 || !strings.HasSuffix(s, "...") {
 		t.Errorf("other: %q", s)
+	}
+}
+
+// Found by fuzzing: Short cut the text by bytes and could end in the middle of a character.
+func TestShortDoesNotCutACharacter(t *testing.T) {
+	r := &Release{Description: "a" + strings.Repeat("ж", 200)}
+	got := r.Short()
+	if !utf8.ValidString(got) || !strings.HasSuffix(got, "...") {
+		t.Errorf("got %q", got)
 	}
 }

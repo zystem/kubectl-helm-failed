@@ -21,8 +21,15 @@ jobs:
         run: python3 -I tools/check_junit.py "${{ runner.temp }}/junit.xml"
       - name: Release build is reproducible (two builds, same SHA-256)
         run: python3 -I tools/release.py --version v0.0.0 --out "${{ runner.temp }}/dist" --check-reproducible
+      - name: Fuzz every target for 60 seconds each (JUnit XML)
+        run: python3 -I tools/fuzz.py 60s "${{ runner.temp }}/fuzz-junit.xml"
+      - name: Read the fuzz JUnit XML
+        run: python3 -I tools/check_junit.py "${{ runner.temp }}/fuzz-junit.xml"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: junit
-          path: ${{ runner.temp }}/junit.xml
+          path: |
+            ${{ runner.temp }}/junit.xml
+            ${{ runner.temp }}/fuzz-junit.xml
+            internal/**/testdata/fuzz

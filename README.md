@@ -156,6 +156,18 @@ numbered list); not fixable ones are not in the menu.
   only), the macOS and arm64 archives, submission to the krew index.
 - `govulncheck ./...` with Go 1.26.12 (the version in `go.mod`) and `golang.org/x/net` v0.65.0: no vulnerabilities (2026-12-16).
 
+## Fuzzing
+
+The release record (base64, gzip, JSON, read from a Secret) and the manifest in it are untrusted input.
+Three Go fuzz targets cover them: `FuzzDecode`, `FuzzShort` (`internal/helmrel`) and `FuzzManifestStatefulSet`
+(`internal/fix`). `go test` replays their seeds and saved crashes. CI fuzzes each target for 60 seconds on every
+change; the workflow `fuzz-long` fuzzes each for 30 minutes every week. Results are JUnit XML
+(`tools/fuzz.py`). The first run found a real fault: `Short` could cut a character in two.
+
+## Security
+
+See [SECURITY.md](SECURITY.md). The repository has an OpenSSF Scorecard workflow and Dependabot for Actions and Go modules.
+
 ## Development
 
 ```bash
@@ -163,6 +175,7 @@ go vet ./...
 J=$(mktemp -d)/junit.xml
 go run gotest.tools/gotestsum@v1.13.0 --junitfile "$J" -- ./...
 python3 -I tools/check_junit.py "$J"
+python3 -I tools/fuzz.py 30s "$(mktemp -d)/fuzz.xml"
 ```
 
 Release builds use one command line:
