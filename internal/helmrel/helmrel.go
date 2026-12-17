@@ -104,8 +104,8 @@ func (r *Release) Short() string {
 		return fmt.Sprintf("StatefulSet %s refused the patch", sts)
 	}
 	d := strings.Join(strings.Fields(r.Description), " ")
-	if len(d) > 120 {
-		d = d[:120] + "..."
+	if r := []rune(d); len(r) > 120 {
+		d = string(r[:120]) + "..."
 	}
 	return d
 }
