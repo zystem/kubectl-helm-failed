@@ -1,0 +1,65 @@
+# Contributing
+
+Thank you for looking. This is a small tool with one maintainer; small, focused changes are the easiest to review.
+
+## Ways to take part
+
+- **Get it:** see [Install in the README](README.md#install).
+- **Report a bug or ask for a feature:** open an issue at <https://github.com/zystem/kubectl-helm-failed/issues>.
+  Say the version (`kubectl helm-failed version`), what you ran, what you saw, and what you expected.
+  The issue list is public and searchable; it is the archive of reports and answers.
+- **Report a vulnerability:** not in a public issue. See [SECURITY.md](SECURITY.md).
+- **Change the code or the docs:** open a pull request (below).
+
+## The contribution process
+
+1. Open an issue first for anything bigger than a small fix, so the idea can be agreed before you spend time.
+2. Fork, make a branch from `main`, make the change.
+3. Open a pull request against `main`. Every change goes through a pull request; `main` is protected by a
+   ruleset. The checks `test` and `govulncheck` must pass. The maintainer merges with squash.
+4. Be ready to change the pull request after review.
+
+## What an acceptable contribution looks like
+
+- **Small and focused:** one change, one pull request.
+- **Tested:** see the test policy below.
+- **Documented:** a new flag, message or behaviour has its line in the README (and in the changelog) in the same change.
+- **Honest about what was run:** the pull request says what you ran and what you did not.
+- **No private names:** no real cluster, host or registry names in code, docs, tests or examples; use neutral ones.
+- **Scope:** the tool repairs one failure only, a changed size in a StatefulSet's `volumeClaimTemplates`.
+  Other immutable fields are shown as "not fixable" on purpose (see [ROADMAP.md](ROADMAP.md)).
+
+## Coding standard
+
+Go, formatted with `gofmt` and checked by `go vet`; both run in CI and a difference fails the build
+(`tools/check_gofmt.py`). Follow [Effective Go](https://go.dev/doc/effective_go) and the
+[Go Code Review Comments](https://go.dev/wiki/CodeReviewComments). Scripts are Python (standard library only) or
+Go, never shell logic.
+
+## Test policy
+
+- **New functionality comes with tests** in the same pull request. A change without tests for the new behaviour is
+  not merged.
+- **A fixed bug comes with a regression test** that fails without the fix.
+- Code that reads untrusted input (the Helm release record, the manifest in it) has a fuzz target; a crash found by
+  fuzzing becomes a saved input in `testdata/fuzz`.
+- Statement coverage must stay at or above 80 percent (checked in CI by `tools/check_coverage.py`).
+- Test results are written as JUnit XML and read by `tools/check_junit.py`.
+
+## Build and test on your machine
+
+You need Go (the version in `go.mod`) and Python 3.
+
+```bash
+go build ./...
+go vet ./...
+J=$(mktemp -d)/junit.xml
+go run gotest.tools/gotestsum@v1.13.0 --junitfile "$J" -- -coverprofile="$(dirname "$J")/cover.out" ./...
+python3 -I tools/check_junit.py "$J"
+python3 -I tools/check_coverage.py "$(dirname "$J")/cover.out" 80
+python3 -I tools/fuzz.py 30s "$(dirname "$J")/fuzz.xml"
+```
+
+## Conduct
+
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
