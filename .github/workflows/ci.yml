@@ -13,12 +13,16 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      - name: Coding style (gofmt)
+        run: python3 -I tools/check_gofmt.py
       - name: Vet
         run: go vet ./...
       - name: Test (JUnit XML)
-        run: go run gotest.tools/gotestsum@v1.13.0 --junitfile "${{ runner.temp }}/junit.xml" -- ./...
+        run: go run gotest.tools/gotestsum@v1.13.0 --junitfile "${{ runner.temp }}/junit.xml" -- -coverprofile="${{ runner.temp }}/cover.out" ./...
       - name: Read the JUnit XML
         run: python3 -I tools/check_junit.py "${{ runner.temp }}/junit.xml"
+      - name: Statement coverage is at least 80 percent
+        run: python3 -I tools/check_coverage.py "${{ runner.temp }}/cover.out" 80
       - name: Release build is reproducible (two builds, same SHA-256)
         run: python3 -I tools/release.py --version v0.0.0 --out "${{ runner.temp }}/dist" --check-reproducible
       - name: Fuzz every target for 60 seconds each (JUnit XML)

@@ -156,6 +156,16 @@ numbered list); not fixable ones are not in the menu.
   only), the macOS and arm64 archives, submission to the krew index.
 - `govulncheck ./...` with Go 1.26.12 (the version in `go.mod`) and `golang.org/x/net` v0.65.0: no vulnerabilities (2026-12-16).
 
+## More documents
+
+| I want to | Read |
+|---|---|
+| understand how it is built | [docs/architecture.md](docs/architecture.md) (explanation) |
+| know what it does and does not protect | [docs/security.md](docs/security.md) (explanation and reference) |
+| report a vulnerability | [SECURITY.md](SECURITY.md) |
+| contribute | [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
+| see who decides, and what comes next | [GOVERNANCE.md](GOVERNANCE.md), [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md) |
+
 ## Fuzzing
 
 The release record (base64, gzip, JSON, read from a Secret) and the manifest in it are untrusted input.

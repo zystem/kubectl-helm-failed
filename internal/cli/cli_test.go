@@ -2,19 +2,27 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	storagev1 "k8s.io/api/storage/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
 )
 
 func relSecret(name, ns string, ver int, status, desc, manifest string) *corev1.Secret {
@@ -219,5 +227,127 @@ func TestNothingFixable(t *testing.T) {
 	env, _, errb := envWith(cs, "")
 	if code := Run(nil, env); code == 0 || !strings.Contains(errb.String(), "no failed release can be repaired") {
 		t.Errorf("code %d stderr %q", code, errb.String())
+	}
+}
+
+// growOnPatch makes a PVC patch set status.capacity, as a storage driver does.
+func growOnPatch(cs *fake.Clientset) {
+	gvr := schema.GroupVersionResource{Version: "v1", Resource: "persistentvolumeclaims"}
+	cs.PrependReactor("patch", "persistentvolumeclaims", func(a k8stesting.Action) (bool, runtime.Object, error) {
+		pa := a.(k8stesting.PatchAction)
+		o, err := cs.Tracker().Get(gvr, pa.GetNamespace(), pa.GetName())
+		if err != nil {
+			return true, nil, err
+		}
+		c := o.(*corev1.PersistentVolumeClaim).DeepCopy()
+		c.Spec.Resources.Requests[corev1.ResourceStorage] = resource.MustParse("60Gi")
+		c.Status.Capacity = corev1.ResourceList{corev1.ResourceStorage: resource.MustParse("60Gi")}
+		return true, c, cs.Tracker().Update(gvr, c, pa.GetNamespace())
+	})
+}
+
+func TestRepairAsksAndDoes(t *testing.T) {
+	cs := clusterWith(t)
+	growOnPatch(cs)
+	env, out, _ := envWith(cs, "y\n")
+	env.PollInterval = time.Millisecond
+	dir := t.TempDir()
+	if code := Run([]string{"--no-wait-ready", "--backup-dir", dir, "mon/good"}, env); code != 0 {
+		t.Fatalf("exit %d\n%s", code, out.String())
+	}
+	for _, w := range []string{"Do it? [y/N]", "backup of the StatefulSet", "Done. Run your deploy"} {
+		if !strings.Contains(out.String(), w) {
+			t.Errorf("output lacks %q:\n%s", w, out.String())
+		}
+	}
+	files, _ := filepath.Glob(filepath.Join(dir, "*.yaml"))
+	if len(files) != 1 {
+		t.Errorf("backup files: %v", files)
+	}
+	s, err := cs.AppsV1().StatefulSets("mon").Get(context.Background(), "logs-server", metav1.GetOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q := s.Spec.VolumeClaimTemplates[0].Spec.Resources.Requests[corev1.ResourceStorage]; q.Cmp(resource.MustParse("60Gi")) != 0 {
+		t.Errorf("template size %s", q.String())
+	}
+}
+
+func TestRepairDeclined(t *testing.T) {
+	for _, answer := range []string{"n\n", "\n", "no\n", ""} {
+		cs := clusterWith(t)
+		env, out, _ := envWith(cs, answer)
+		if code := Run([]string{"--backup-dir", t.TempDir(), "mon/good"}, env); code != 0 {
+			t.Fatalf("exit %d", code)
+		}
+		if !strings.Contains(out.String(), "nothing was changed") {
+			t.Errorf("answer %q: %s", answer, out.String())
+		}
+		s, _ := cs.AppsV1().StatefulSets("mon").Get(context.Background(), "logs-server", metav1.GetOptions{})
+		if q := s.Spec.VolumeClaimTemplates[0].Spec.Resources.Requests[corev1.ResourceStorage]; q.Cmp(resource.MustParse("40Gi")) != 0 {
+			t.Errorf("answer %q changed the StatefulSet: %s", answer, q.String())
+		}
+	}
+}
+
+func TestMenuChoiceAmongSeveral(t *testing.T) {
+	cs := clusterWith(t)
+	// a second fixable release, for the same StatefulSet
+	extra := relSecret("good2", "mon", 2, "failed",
+		`cannot patch "logs-server" with kind StatefulSet: StatefulSet.apps "logs-server" is invalid: spec.volumeClaimTemplates: Invalid value: []: field is immutable`,
+		fmt.Sprintf(stsManifest, "logs"))
+	if _, err := cs.CoreV1().Secrets("mon").Create(context.Background(), extra, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	env, out, _ := envWith(cs, "")
+	var offered []string
+	env.Pick = func(items []string) (int, error) { offered = items; return 1, nil }
+	if code := Run([]string{"--dry-run"}, env); code != 0 {
+		t.Fatal(code)
+	}
+	if len(offered) != 2 || !strings.HasPrefix(offered[0], "mon/good ") || !strings.HasPrefix(offered[1], "mon/good2 ") {
+		t.Errorf("offered %q", offered)
+	}
+	if !strings.Contains(out.String(), "Release mon/good2") {
+		t.Errorf("plan is not of the chosen release: %s", out.String())
+	}
+	env.Pick = func([]string) (int, error) { return 0, errors.New("no release chosen") }
+	if code := Run([]string{"--dry-run"}, env); code == 0 {
+		t.Error("a refused menu must fail")
+	}
+}
+
+func TestNamespaceFlagAndHelp(t *testing.T) {
+	cs := clusterWith(t)
+	env, out, _ := envWith(cs, "")
+	if code := Run([]string{"--list", "-n", "other"}, env); code != 0 || !strings.Contains(out.String(), "no Helm release") {
+		t.Errorf("code %d out %q", code, out.String())
+	}
+	env, _, errb := envWith(cs, "")
+	if code := Run([]string{"-h"}, env); code != 0 || !strings.Contains(errb.String(), "Usage:") {
+		t.Errorf("help: code %d err %q", code, errb.String())
+	}
+}
+
+func TestClientErrors(t *testing.T) {
+	env, _, errb := envWith(nil, "")
+	env.Client = func(string, string) (kubernetes.Interface, error) { return nil, errors.New("no cluster") }
+	if code := Run([]string{"--list"}, env); code == 0 || !strings.Contains(errb.String(), "no cluster") {
+		t.Errorf("code %d err %q", code, errb.String())
+	}
+	if _, err := newClient(filepath.Join(t.TempDir(), "missing"), ""); err == nil {
+		t.Error("missing kubeconfig accepted")
+	}
+	kc := filepath.Join(t.TempDir(), "kubeconfig")
+	cfg := "apiVersion: v1\nkind: Config\nclusters: [{name: c, cluster: {server: 'https://127.0.0.1:1'}}]\n" +
+		"users: [{name: u, user: {token: x}}]\ncontexts: [{name: ctx, context: {cluster: c, user: u}}]\ncurrent-context: ctx\n"
+	if err := os.WriteFile(kc, []byte(cfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if cs, err := newClient(kc, ""); err != nil || cs == nil {
+		t.Errorf("valid kubeconfig: %v", err)
+	}
+	if e := DefaultEnv(); e.Client == nil || e.Getenv == nil {
+		t.Error("DefaultEnv is incomplete")
 	}
 }
