@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.1 (not released yet)
+## 0.1.1 - 2026-12-17
 
 - Release archives now come with a software bill of materials (CycloneDX 1.5, one file per archive, attested like the
   archives).
