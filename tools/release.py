@@ -3,6 +3,7 @@
 
 Writes, into --out (a folder outside the repository):
   kubectl-helm_failed_<version>_<os>_<arch>.tar.gz   (binary + LICENSE)
+  kubectl-helm_failed_<version>_<os>_<arch>.sbom.cdx.json   (CycloneDX 1.5 software bill of materials)
   sha256sums.txt
   helm-failed.yaml                                   (krew manifest rendered from .krew.yaml)
 
@@ -10,9 +11,11 @@ The build is the same on every machine: one go command line (see build()), fixed
 times (the date of the commit), fixed owner. --check-reproducible builds twice and compares.
 """
 import argparse
+import datetime
 import gzip
 import hashlib
 import io
+import json
 import os
 import pathlib
 import re
@@ -21,6 +24,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BINARY = "kubectl-helm_failed"
@@ -57,6 +61,54 @@ def make_archive(binary: pathlib.Path, out: pathlib.Path, mtime: int) -> None:
     out.write_bytes(buf.getvalue())
 
 
+def go_modules(goos: str, goarch: str) -> list[dict]:
+    """The modules that the binary for this platform is built from, from `go list -deps -json`."""
+    env = dict(os.environ, CGO_ENABLED="0", GOOS=goos, GOARCH=goarch)
+    out = run(["go", "list", "-mod=readonly", "-deps", "-json", "./cmd/" + BINARY], env=env)
+    dec, i, mods = json.JSONDecoder(), 0, {}
+    while True:
+        while i < len(out) and out[i].isspace():
+            i += 1
+        if i >= len(out):
+            break
+        obj, i = dec.raw_decode(out, i)
+        m = obj.get("Module")
+        if m and not obj.get("Standard") and m.get("Version"):
+            mods[m["Path"]] = {"path": m["Path"], "version": m["Version"], "sum": m.get("Sum", "")}
+    return [mods[k] for k in sorted(mods)]
+
+
+def make_sbom(version: str, commit: str, goos: str, goarch: str, mtime: int) -> bytes:
+    """A CycloneDX 1.5 SBOM, the same bytes for the same commit (no random id, time of the commit)."""
+    goversion = run(["go", "env", "GOVERSION"]).strip()
+    stamp = datetime.datetime.fromtimestamp(mtime, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    app_ref = f"pkg:golang/github.com/zystem/kubectl-helm-failed@{version}"
+    comps = [{"type": "library", "bom-ref": f"pkg:golang/std@{goversion}", "name": "go", "version": goversion,
+              "description": "Go standard library and runtime", "purl": f"pkg:golang/std@{goversion}"}]
+    for m in go_modules(goos, goarch):
+        c = {"type": "library", "bom-ref": f"pkg:golang/{m['path']}@{m['version']}", "name": m["path"],
+             "version": m["version"], "purl": f"pkg:golang/{m['path']}@{m['version']}"}
+        if m["sum"]:
+            c["properties"] = [{"name": "go:sum", "value": m["sum"]}]
+        comps.append(c)
+    bom = {
+        "bomFormat": "CycloneDX", "specVersion": "1.5",
+        "serialNumber": "urn:uuid:" + str(uuid.uuid5(uuid.NAMESPACE_URL, f"{app_ref}/{commit}/{goos}/{goarch}")),
+        "version": 1,
+        "metadata": {
+            "timestamp": stamp,
+            "tools": {"components": [{"type": "application", "name": "tools/release.py"}]},
+            "component": {"type": "application", "bom-ref": app_ref, "name": "kubectl-helm_failed", "version": version,
+                          "purl": app_ref, "licenses": [{"license": {"id": "MIT"}}],
+                          "properties": [{"name": "vcs:commit", "value": commit}, {"name": "os", "value": goos},
+                                         {"name": "arch", "value": goarch}]},
+        },
+        "components": comps,
+        "dependencies": [{"ref": app_ref, "dependsOn": [c["bom-ref"] for c in comps]}],
+    }
+    return (json.dumps(bom, indent=2, sort_keys=True) + "\n").encode()
+
+
 def render_manifest(version: str, sums: dict[str, str]) -> str:
     text = (ROOT / ".krew.yaml").read_text()
     text = text.replace("{{ .TagName }}", version)
@@ -85,6 +137,9 @@ def make_release(version: str, out: pathlib.Path) -> dict[str, str]:
             name = f"{BINARY}_{version}_{goos}_{goarch}.tar.gz"
             make_archive(binary, out / name, mtime)
             sums[name] = sha256(out / name)
+            sbom = f"{BINARY}_{version}_{goos}_{goarch}.sbom.cdx.json"
+            (out / sbom).write_bytes(make_sbom(version, commit, goos, goarch, mtime))
+            sums[sbom] = sha256(out / sbom)
     (out / "sha256sums.txt").write_text("".join(f"{h}  {n}\n" for n, h in sorted(sums.items())))
     (out / "helm-failed.yaml").write_text(render_manifest(version, sums))
     return sums

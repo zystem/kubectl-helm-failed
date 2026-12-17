@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 (not released yet)
+
+- Release archives now come with a software bill of materials (CycloneDX 1.5, one file per archive, attested like the
+  archives).
+- Every commit needs a `Signed-off-by` line (Developer Certificate of Origin); checked in CI.
+- Fixed: the one-line form of an error could cut a character in two (found by fuzzing).
+- Static check (`staticcheck`) and CodeQL in CI; no user-visible change in behaviour.
+
 ## 0.1.0
 
 First release.
