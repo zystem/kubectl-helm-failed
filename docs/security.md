@@ -2,6 +2,25 @@
 
 (Explanation page. To report a vulnerability, see [SECURITY.md](../SECURITY.md).)
 
+## Attack surface
+
+Everything the program reads or does, with its trust level:
+
+| Surface | Trust | Handling |
+|---|---|---|
+| Command line flags and arguments | the user | parsed by the standard `flag` package; `namespace/release` is split and checked |
+| Kubeconfig and the TLS connection to the API server | the user | loaded by `client-go`; certificate checking is not turned off by the tool |
+| Helm release records (Secrets, base64, gzip, JSON) | untrusted: anyone who can write Secrets in the namespace | size-limited decode, errors returned, fuzzed (`FuzzDecode`) |
+| The manifest inside the record (YAML/JSON) | untrusted | parsed with the Kubernetes decoder, only the one StatefulSet named in the error is used, fuzzed (`FuzzManifestStatefulSet`) |
+| The error text of Helm | untrusted | used for a hint; shortened without cutting characters (`FuzzShort`); never used to decide |
+| Live cluster objects | the cluster | compared field by field with the manifest before any change |
+| The backup file (write) | local | created with `O_EXCL`, mode 0600, in a 0700 directory |
+| `fzf` (optional) | local program | started with a fixed argument list, no shell |
+| Release files | public | built reproducibly, attested, verifiable |
+
+The critical code path is `fix.Build` (decides if anything may be changed) followed by `fix.Execute`
+(PVC patch, delete with orphan, create); the threats against it are in the assurance case below.
+
 ## Security requirements: what you can and cannot expect
 
 You can expect that:
@@ -83,3 +102,39 @@ gh attestation verify kubectl-helm_failed_v0.1.0_linux_amd64.tar.gz --repo zyste
 ```
 
 The level is SLSA Build L2 at most; L3 was not checked.
+
+## Policies
+
+### Secrets and credentials
+
+The project has no long-lived secrets: no tokens, keys or passwords are stored in the repository or in the repository's
+Secrets. Workflows use the short-lived `GITHUB_TOKEN` with the least permissions per job, and releases are signed
+keylessly (GitHub's OIDC identity of the workflow). Nothing needs rotating. If a secret is ever needed it is a
+repository Secret, scoped to one workflow, rotated at least every 90 days and at once on suspicion of a leak; it is
+never printed or passed on a command line. GitHub secret scanning with push protection is on.
+
+### Dependencies: how they are selected, obtained and tracked
+
+- **Selected:** only well-known libraries that the task needs: `client-go`, `apimachinery`, `api` (Kubernetes) and
+  `sigs.k8s.io/yaml`. A new dependency needs a reason in the pull request; the license must be OSI-approved.
+- **Obtained:** by the Go module tooling from the module proxy, with `go.sum` hashes; the build uses `-trimpath`
+  and the module cache, nothing is downloaded by scripts.
+- **Tracked:** `go.mod` and `go.sum` list them all; Dependabot opens updates weekly for Go modules and GitHub Actions
+  (Actions are pinned by commit hash); `govulncheck` runs on every change and weekly.
+
+### Vulnerabilities in dependencies (software composition analysis)
+
+- **Threshold:** any known vulnerability that the code reaches (`govulncheck` reports it) must be fixed, whatever its
+  severity; a vulnerability that the code does not call is fixed by the next update and is not a release blocker.
+- **Enforcement:** the `govulncheck` check is required for every change to `main` and a finding fails it. A release is
+  built only from a commit whose checks passed. Malicious or unexpected dependencies show up as changes in `go.mod` and
+  `go.sum` in the pull request, which Dependabot and the maintainer review.
+- **Licenses:** only OSI-approved licenses (permissive or weak copyleft) are accepted for dependencies.
+
+### Weaknesses found by static analysis (SAST)
+
+- **Threshold:** any finding of CodeQL (default Go queries) at any level, `go vet` or `staticcheck` must be fixed
+  before merge. A finding is suppressed only by a documented dismissal in code scanning with the reason (false
+  positive), recorded in the pull request.
+- **Enforcement:** `go vet`, `gofmt` and `staticcheck` run in the required check `test`; CodeQL runs on every pull
+  request and on `main`; a failing required check blocks the merge.

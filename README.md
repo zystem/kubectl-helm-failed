@@ -1,5 +1,8 @@
 # kubectl helm-failed
 
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18311/badge)](https://www.bestpractices.dev/projects/18311)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/zystem/kubectl-helm-failed/badge)](https://scorecard.dev/viewer/?uri=github.com/zystem/kubectl-helm-failed)
+
 A kubectl plugin that repairs a Helm release that failed because Kubernetes refused to patch a
 StatefulSet after you made a volume bigger in `volumeClaimTemplates`.
 

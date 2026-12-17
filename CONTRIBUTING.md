@@ -31,7 +31,7 @@ Thank you for looking. This is a small tool with one maintainer; small, focused 
 
 ## Coding standard
 
-Go, formatted with `gofmt` and checked by `go vet`; both run in CI and a difference fails the build
+Go, formatted with `gofmt` and checked by `go vet` and `staticcheck`; all run in CI and a finding fails the build
 (`tools/check_gofmt.py`). Follow [Effective Go](https://go.dev/doc/effective_go) and the
 [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments). Scripts are Python (standard library only) or
 Go, never shell logic.
@@ -53,6 +53,7 @@ You need Go (the version in `go.mod`) and Python 3.
 ```bash
 go build ./...
 go vet ./...
+go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
 J=$(mktemp -d)/junit.xml
 go run gotest.tools/gotestsum@v1.13.0 --junitfile "$J" -- -coverprofile="$(dirname "$J")/cover.out" ./...
 python3 -I tools/check_junit.py "$J"

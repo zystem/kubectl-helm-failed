@@ -161,7 +161,6 @@ func cleaned(live *appsv1.StatefulSet) *appsv1.StatefulSet {
 	s.CreationTimestamp = metav1.Time{}
 	s.Generation = 0
 	s.ManagedFields = nil
-	s.SelfLink = ""
 	s.DeletionTimestamp = nil
 	s.DeletionGracePeriodSeconds = nil
 	return s

@@ -1,0 +1,6 @@
+junit.xml
+*.out
+cover.out
+dist/
+*.test
+/kubectl-helm_failed

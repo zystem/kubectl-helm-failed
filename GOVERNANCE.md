@@ -11,6 +11,29 @@ A single-maintainer project. The maintainer decides what is merged, released and
 | Maintainer | [@zystem](https://github.com/zystem) | decides scope; reviews and merges pull requests; makes releases; answers vulnerability reports ([SECURITY.md](SECURITY.md)); enforces the [Code of Conduct](CODE_OF_CONDUCT.md); keeps the repository settings, the signing and release workflows and the CI checks working |
 | Contributor | anyone | opens issues and pull requests under [CONTRIBUTING.md](CONTRIBUTING.md) |
 
+## Members with access to sensitive resources
+
+Sensitive resources: the repository settings and rulesets, the release workflow and its signing identity, the GitHub
+Security Advisories (private reports), Actions settings, and the repository's Secrets.
+
+| Member | Access |
+|---|---|
+| [@zystem](https://github.com/zystem) (maintainer, repository owner) | all of the above |
+
+Nobody else has access. This list is updated in the same change that gives anyone access.
+
+## Reviewing collaborators before they get access
+
+Policy for granting escalated permissions (write, maintain, admin, or access to security advisories and Actions
+settings):
+
+1. A person is considered only after several accepted contributions, so that their work and conduct are known.
+2. The maintainer reviews those contributions and the person's public history, and writes the decision and reason in an
+   issue.
+3. Access starts at the lowest level that does the job (triage before write); admin is not given.
+4. The account must have two-factor authentication on (GitHub requires it for contributors).
+5. Access is removed when it is no longer needed, or on a breach of the Code of Conduct.
+
 ## How decisions are made
 
 - Changes go through pull requests; the required checks (`test`, `govulncheck`) must pass.
