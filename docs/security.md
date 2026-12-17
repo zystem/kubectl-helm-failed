@@ -101,6 +101,10 @@ bundle. To check a download:
 gh attestation verify kubectl-helm_failed_v0.1.0_linux_amd64.tar.gz --repo zystem/kubectl-helm-failed
 ```
 
+Each archive has a CycloneDX software bill of materials (`*.sbom.cdx.json`: the Go version and every module the binary is
+built from, with versions and `go.sum` hashes), made by `tools/release.py` the same way on every build and attested like
+the archives.
+
 The level is SLSA Build L2 at most; L3 was not checked.
 
 ## Policies

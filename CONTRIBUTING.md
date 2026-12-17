@@ -29,6 +29,15 @@ Thank you for looking. This is a small tool with one maintainer; small, focused 
 - **Scope:** the tool repairs one failure only, a changed size in a StatefulSet's `volumeClaimTemplates`.
   Other immutable fields are shown as "not fixable" on purpose (see [ROADMAP.md](ROADMAP.md)).
 
+## Sign-off (Developer Certificate of Origin)
+
+Every commit must carry a `Signed-off-by: Your Name <your@email>` line, with the e-mail of the commit's author. It says
+that you have the right to submit the change under the project's MIT license, as in the
+[Developer Certificate of Origin](https://developercertificate.org/). Add it with `git commit -s`. The check `dco`
+fails a pull request that has a commit without it (`tools/check_dco.py`); commits of bots are skipped, and the
+maintainer's web merge adds its own sign-off. To fix a missed one: `git commit --amend -s` or
+`git rebase --signoff main`, then push again.
+
 ## Coding standard
 
 Go, formatted with `gofmt` and checked by `go vet` and `staticcheck`; all run in CI and a finding fails the build
