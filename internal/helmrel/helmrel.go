@@ -54,7 +54,7 @@ func Decode(raw []byte) (*Release, error) {
 		if err != nil {
 			return nil, fmt.Errorf("release record gzip: %w", err)
 		}
-		defer zr.Close()
+		defer func() { _ = zr.Close() }()
 		b, err = io.ReadAll(io.LimitReader(zr, maxRecord+1))
 		if err != nil {
 			return nil, fmt.Errorf("release record gzip: %w", err)

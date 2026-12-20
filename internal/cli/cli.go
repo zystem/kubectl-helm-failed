@@ -85,17 +85,23 @@ func Run(args []string, env Env) int {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
-		fmt.Fprintln(env.Stderr, "error:", err)
+		_, _ = fmt.Fprintln(env.Stderr, "error:", err)
 		return 1
 	}
 	return 0
 }
 
-func run(args []string, env Env) error {
-	if len(args) == 1 && args[0] == "version" {
-		fmt.Fprintf(env.Stdout, "kubectl-helm_failed version %s commit %s\n", Version, Commit)
-		return nil
-	}
+// options is what the command line says.
+type options struct {
+	kubeconfig, kctx, ns, backup string
+	timeout                      time.Duration
+	list, dry, yes, verbose      bool
+	noReady                      bool
+	wantNS, wantName             string
+}
+
+// parseArgs reads the flags and the one optional argument namespace/release.
+func parseArgs(args []string, env Env) (*options, error) {
 	fs := flag.NewFlagSet("kubectl helm-failed", flag.ContinueOnError)
 	fs.SetOutput(env.Stderr)
 	var (
@@ -111,62 +117,65 @@ func run(args []string, env Env) error {
 		noReady    = fs.Bool("no-wait-ready", false, "do not wait for the replicas to be ready at the end")
 	)
 	fs.Usage = func() {
-		fmt.Fprint(env.Stderr, usage)
+		_, _ = fmt.Fprint(env.Stderr, usage)
 		fs.PrintDefaults()
 	}
 	fs.StringVar(ns, "namespace", "", "same as -n")
 	fs.BoolVar(verbose, "verbose", false, "same as -v")
 	if err := fs.Parse(args); err != nil {
-		return err
+		return nil, err
 	}
 	if fs.NArg() > 1 {
-		return errors.New("at most one argument: namespace/release")
+		return nil, errors.New("at most one argument: namespace/release")
 	}
 	var wantNS, wantName string
 	if fs.NArg() == 1 {
 		var ok bool
 		wantNS, wantName, ok = strings.Cut(fs.Arg(0), "/")
 		if !ok || wantNS == "" || wantName == "" {
-			return fmt.Errorf("argument %q is not namespace/release", fs.Arg(0))
+			return nil, fmt.Errorf("argument %q is not namespace/release", fs.Arg(0))
 		}
 		if *ns != "" && *ns != wantNS {
-			return fmt.Errorf("-n %s and argument %s name different namespaces", *ns, fs.Arg(0))
+			return nil, fmt.Errorf("-n %s and argument %s name different namespaces", *ns, fs.Arg(0))
 		}
 		*ns = wantNS
 	}
+	o := &options{kubeconfig: *kubeconfig, kctx: *kctx, ns: *ns, backup: *backup, timeout: *timeout,
+		list: *list, dry: *dry, yes: *yes, verbose: *verbose, noReady: *noReady, wantNS: wantNS, wantName: wantName}
+	return o, nil
+}
 
-	cs, err := env.Client(*kubeconfig, *kctx)
+func run(args []string, env Env) error {
+	if len(args) == 1 && args[0] == "version" {
+		_, _ = fmt.Fprintf(env.Stdout, "kubectl-helm_failed version %s commit %s\n", Version, Commit)
+		return nil
+	}
+	o, err := parseArgs(args, env)
+	if err != nil {
+		return err
+	}
+	wantNS, wantName := o.wantNS, o.wantName
+
+	cs, err := env.Client(o.kubeconfig, o.kctx)
 	if err != nil {
 		return err
 	}
 	ctx := context.Background()
-	rels, err := helmrel.ListFailed(ctx, cs, *ns)
+	rels, err := helmrel.ListFailed(ctx, cs, o.ns)
 	if err != nil {
 		return err
 	}
 	if wantName != "" {
-		var one []*helmrel.Release
-		for _, r := range rels {
-			if r.Name == wantName {
-				one = append(one, r)
-			}
+		if rels, err = onlyNamed(rels, wantNS, wantName); err != nil {
+			return err
 		}
-		if len(one) == 0 {
-			return fmt.Errorf("release %s/%s has no failed newest revision", wantNS, wantName)
-		}
-		rels = one
 	}
 	if len(rels) == 0 {
-		fmt.Fprintln(env.Stdout, "no Helm release has a failed newest revision")
+		_, _ = fmt.Fprintln(env.Stdout, "no Helm release has a failed newest revision")
 		return nil
 	}
 
 	// Which of them can this tool repair? Build changes nothing in the cluster.
-	type cand struct {
-		rel  *helmrel.Release
-		plan *fix.Plan
-		err  error
-	}
 	cands := make([]cand, len(rels))
 	for i, r := range rels {
 		pl, err := fix.Build(ctx, cs, r)
@@ -180,14 +189,14 @@ func run(args []string, env Env) error {
 		return head + "not fixable\t" + c.rel.Short() + ": " + c.err.Error()
 	}
 	showFull := func(c cand) {
-		if *verbose {
-			fmt.Fprintf(env.Stdout, "  full error of Helm: %s\n", c.rel.Description)
+		if o.verbose {
+			_, _ = fmt.Fprintf(env.Stdout, "  full error of Helm: %s\n", c.rel.Description)
 		}
 	}
 
-	if *list {
+	if o.list {
 		for _, c := range cands {
-			fmt.Fprintln(env.Stdout, line(c))
+			_, _ = fmt.Fprintln(env.Stdout, line(c))
 			showFull(c)
 		}
 		return nil
@@ -208,59 +217,88 @@ func run(args []string, env Env) error {
 	} else {
 		if len(fixable) == 0 {
 			for _, c := range cands {
-				fmt.Fprintln(env.Stdout, line(c))
+				_, _ = fmt.Fprintln(env.Stdout, line(c))
 				showFull(c)
 			}
 			return errors.New("no failed release can be repaired by this tool (see above; -v shows the full error of Helm)")
 		}
 		if n := len(cands) - len(fixable); n > 0 {
-			fmt.Fprintf(env.Stdout, "%d more failed release(s) cannot be repaired by this tool: see --list\n", n)
+			_, _ = fmt.Fprintf(env.Stdout, "%d more failed release(s) cannot be repaired by this tool: see --list\n", n)
 		}
 	}
 
-	chosen := fixable[0]
-	if len(fixable) > 1 {
-		items := make([]string, len(fixable))
-		for i, c := range fixable {
-			items[i] = fmt.Sprintf("%s/%s (revision %d)  %s", c.rel.Namespace, c.rel.Name, c.rel.Version, c.plan.Sizes())
-		}
-		pick := env.Pick
-		if pick == nil {
-			pick = func(items []string) (int, error) { return menu(items, env) }
-		}
-		i, err := pick(items)
-		if err != nil {
-			return err
-		}
-		chosen = fixable[i]
+	chosen, err := choose(fixable, env)
+	if err != nil {
+		return err
 	}
 	plan := chosen.plan
 	plan.Describe(env.Stdout)
-	if *dry {
+	if o.dry {
 		return nil
 	}
 	if plan.NothingToDo() {
 		return nil
 	}
-	if !*yes {
-		fmt.Fprint(env.Stdout, "\nDo it? [y/N] ")
+	if !o.yes {
+		_, _ = fmt.Fprint(env.Stdout, "\nDo it? [y/N] ")
 		line, _ := bufio.NewReader(env.Stdin).ReadString('\n')
 		if a := strings.ToLower(strings.TrimSpace(line)); a != "y" && a != "yes" {
-			fmt.Fprintln(env.Stdout, "nothing was changed")
+			_, _ = fmt.Fprintln(env.Stdout, "nothing was changed")
 			return nil
 		}
 	}
-	dir, err := backupDir(*backup, env.Getenv)
+	dir, err := backupDir(o.backup, env.Getenv)
 	if err != nil {
 		return err
 	}
-	err = fix.Execute(ctx, cs, plan, fix.Options{BackupDir: dir, Timeout: *timeout,
-		PollInterval: env.PollInterval, WaitReady: !*noReady, Out: env.Stdout})
+	err = fix.Execute(ctx, cs, plan, fix.Options{BackupDir: dir, Timeout: o.timeout,
+		PollInterval: env.PollInterval, WaitReady: !o.noReady, Out: env.Stdout})
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(env.Stdout, "\nDone. Run your deploy (helm upgrade or helmfile apply) again: there is no diff left in the StatefulSet,\nand release %s/%s becomes deployed.\n", plan.Namespace, plan.Release.Name)
+	_, _ = fmt.Fprintf(env.Stdout, "\nDone. Run your deploy (helm upgrade or helmfile apply) again: there is no diff left in the StatefulSet,\nand release %s/%s becomes deployed.\n", plan.Namespace, plan.Release.Name)
 	return nil
+}
+
+// cand is a failed release and what Build said about it.
+type cand struct {
+	rel  *helmrel.Release
+	plan *fix.Plan
+	err  error
+}
+
+// choose takes the only fixable release, or lets the user pick one.
+func choose(fixable []cand, env Env) (cand, error) {
+	if len(fixable) == 1 {
+		return fixable[0], nil
+	}
+	items := make([]string, len(fixable))
+	for i, c := range fixable {
+		items[i] = fmt.Sprintf("%s/%s (revision %d)  %s", c.rel.Namespace, c.rel.Name, c.rel.Version, c.plan.Sizes())
+	}
+	pick := env.Pick
+	if pick == nil {
+		pick = func(items []string) (int, error) { return menu(items, env) }
+	}
+	i, err := pick(items)
+	if err != nil {
+		return cand{}, err
+	}
+	return fixable[i], nil
+}
+
+// onlyNamed keeps the releases that have the given name.
+func onlyNamed(rels []*helmrel.Release, ns, name string) ([]*helmrel.Release, error) {
+	var one []*helmrel.Release
+	for _, r := range rels {
+		if r.Name == name {
+			one = append(one, r)
+		}
+	}
+	if len(one) == 0 {
+		return nil, fmt.Errorf("release %s/%s has no failed newest revision", ns, name)
+	}
+	return one, nil
 }
 
 func backupDir(flagValue string, getenv func(string) string) (string, error) {
@@ -281,7 +319,7 @@ func backupDir(flagValue string, getenv func(string) string) (string, error) {
 func menu(items []string, env Env) (int, error) {
 	if env.StdinIsTTY {
 		if path, err := exec.LookPath("fzf"); err == nil {
-			cmd := exec.Command(path, "--prompt", "release> ", "--height", "40%", "--reverse")
+			cmd := exec.Command(path, "--prompt", "release> ", "--height", "40%", "--reverse") //nolint:gosec // path is the result of LookPath("fzf"); every argument is a constant
 			cmd.Stdin = strings.NewReader(strings.Join(items, "\n") + "\n")
 			cmd.Stderr = env.Stderr
 			out, err := cmd.Output()
@@ -298,9 +336,9 @@ func menu(items []string, env Env) (int, error) {
 		}
 	}
 	for i, it := range items {
-		fmt.Fprintf(env.Stdout, "%3d) %s\n", i+1, it)
+		_, _ = fmt.Fprintf(env.Stdout, "%3d) %s\n", i+1, it)
 	}
-	fmt.Fprint(env.Stdout, "Number: ")
+	_, _ = fmt.Fprint(env.Stdout, "Number: ")
 	line, _ := bufio.NewReader(env.Stdin).ReadString('\n')
 	n, err := strconv.Atoi(strings.TrimSpace(line))
 	if err != nil || n < 1 || n > len(items) {

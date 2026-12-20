@@ -251,27 +251,27 @@ func (p *Plan) Sizes() string {
 
 // Describe prints the plan for a person.
 func (p *Plan) Describe(w io.Writer) {
-	fmt.Fprintf(w, "Release %s/%s, revision %d is failed:\n  %s\n\n", p.Namespace, p.Release.Name, p.Release.Version, p.Release.Short())
-	fmt.Fprintf(w, "StatefulSet %s/%s\n", p.Namespace, p.StatefulSet)
+	_, _ = fmt.Fprintf(w, "Release %s/%s, revision %d is failed:\n  %s\n\n", p.Namespace, p.Release.Name, p.Release.Version, p.Release.Short())
+	_, _ = fmt.Fprintf(w, "StatefulSet %s/%s\n", p.Namespace, p.StatefulSet)
 	for _, t := range p.Live.Spec.VolumeClaimTemplates {
 		cur := t.Spec.Resources.Requests[corev1.ResourceStorage]
 		d := p.Desired[t.Name]
-		fmt.Fprintf(w, "  template %-20s %s -> %s\n", t.Name, cur.String(), d.String())
+		_, _ = fmt.Fprintf(w, "  template %-20s %s -> %s\n", t.Name, cur.String(), d.String())
 	}
 	if p.NothingToDo() {
-		fmt.Fprintln(w, "\nSizes already match: nothing to do. Run the deploy (helmfile apply) again.")
+		_, _ = fmt.Fprintln(w, "\nSizes already match: nothing to do. Run the deploy (helmfile apply) again.")
 	} else {
-		fmt.Fprintln(w, "\nSteps:")
+		_, _ = fmt.Fprintln(w, "\nSteps:")
 		n := 1
 		for _, r := range p.Resizes {
-			fmt.Fprintf(w, "  %d. expand PVC %s: %s -> %s (online, the Pod keeps running)\n", n, r.PVC, r.From.String(), r.To.String())
+			_, _ = fmt.Fprintf(w, "  %d. expand PVC %s: %s -> %s (online, the Pod keeps running)\n", n, r.PVC, r.From.String(), r.To.String())
 			n++
 		}
-		fmt.Fprintf(w, "  %d. save the StatefulSet to a backup file\n", n)
-		fmt.Fprintf(w, "  %d. delete the StatefulSet with --cascade=orphan (the Pods and PVCs stay)\n", n+1)
-		fmt.Fprintf(w, "  %d. create it again from the backup with the new sizes (it takes the Pods back)\n", n+2)
+		_, _ = fmt.Fprintf(w, "  %d. save the StatefulSet to a backup file\n", n)
+		_, _ = fmt.Fprintf(w, "  %d. delete the StatefulSet with --cascade=orphan (the Pods and PVCs stay)\n", n+1)
+		_, _ = fmt.Fprintf(w, "  %d. create it again from the backup with the new sizes (it takes the Pods back)\n", n+2)
 	}
 	for _, n := range p.Notes {
-		fmt.Fprintf(w, "  note: %s\n", n)
+		_, _ = fmt.Fprintf(w, "  note: %s\n", n)
 	}
 }

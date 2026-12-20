@@ -67,9 +67,23 @@ J=$(mktemp -d)/junit.xml
 go run gotest.tools/gotestsum@v1.13.0 --junitfile "$J" -- -coverprofile="$(dirname "$J")/cover.out" ./...
 python3 -I tools/check_junit.py "$J"
 python3 -I tools/check_coverage.py "$(dirname "$J")/cover.out" 80
-python3 -I tools/fuzz.py 30s "$(dirname "$J")/fuzz.xml"
+D=$(dirname "$J")
+python3 -I tools/fuzz.py --seconds 90 --corpus "$D/corpus" --crashes "$D/crashes" --junit "$D/fuzz.xml"
 ```
 
 ## Conduct
 
 Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Releasing
+
+Anyone with write access can make a release:
+
+1. A pull request dates the top entry of `CHANGELOG.md` (`## X.Y.Z - YYYY-MM-DD`); the release notes are this file.
+2. After it is merged, update `main`, then make an annotated tag on the merge commit and push it:
+   `git tag -a vX.Y.Z -m "vX.Y.Z"` and `git push origin vX.Y.Z`. (From the next release the tag is signed, `git tag -s`.)
+3. The workflow `release.yml` builds the archives twice from a clean tree and compares them, makes a signed provenance
+   attestation for each archive and each SBOM, saves each bundle next to its file as `<file>.intoto.jsonl`, verifies
+   them with `tools/verify_release.py`, and creates the release.
+4. Check one download with `gh attestation verify <file> --repo zystem/kubectl-helm-failed`.
+
