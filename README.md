@@ -69,7 +69,7 @@ Check an archive before you use it (needs `gh`):
 gh attestation verify kubectl-helm_failed_v0.1.0_linux_amd64.tar.gz --repo zystem/kubectl-helm-failed
 ```
 
-Each archive has a software bill of materials next to it (`<archive name without .tar.gz>.sbom.cdx.json`, CycloneDX, from release 0.1.1), attested the same way.
+Each archive has a software bill of materials next to it (`<archive name without .tar.gz>.sbom.cdx.json`, CycloneDX, from release 0.1.1), attested the same way. Every archive and every SBOM has its own bundle next to it, `<file>.intoto.jsonl` (from the next release; the release 0.1.1 has one combined `kubectl-helm_failed.intoto.jsonl`).
 The attestation is GitHub's signed build provenance (SLSA Build L2 at most; L3 was not checked).
 Two builds of the same commit give the same archives (checked in CI).
 
@@ -174,9 +174,11 @@ numbered list); not fixable ones are not in the menu.
 
 The release record (base64, gzip, JSON, read from a Secret) and the manifest in it are untrusted input.
 Three Go fuzz targets cover them: `FuzzDecode`, `FuzzShort` (`internal/helmrel`) and `FuzzManifestStatefulSet`
-(`internal/fix`). `go test` replays their seeds and saved crashes. CI fuzzes each target for 60 seconds on every
-change; the workflow `fuzz-long` fuzzes each for 30 minutes every week. Results are JUnit XML
-(`tools/fuzz.py`). The first run found a real fault: `Short` could cut a character in two.
+(`internal/fix`). `go test` replays their seeds and saved crashes. One script runs all of them:
+`python3 -I tools/fuzz.py --seconds N --corpus DIR --crashes DIR --junit FILE` (the corpus and the crashes are kept in the
+given folders; the result is JUnit XML, one case per target with the seconds really run). CI runs it for 180 seconds in
+all on every change; the workflow `fuzz-long` runs it for 5400 seconds (30 minutes for each target) every week. That
+weekly run starts with an empty corpus every time; a run that keeps its corpus is being set up on another runner. The first run found a real fault: `Short` could cut a character in two.
 
 ## Security
 
@@ -189,7 +191,8 @@ go vet ./...
 J=$(mktemp -d)/junit.xml
 go run gotest.tools/gotestsum@v1.13.0 --junitfile "$J" -- ./...
 python3 -I tools/check_junit.py "$J"
-python3 -I tools/fuzz.py 30s "$(mktemp -d)/fuzz.xml"
+F=$(mktemp -d)
+python3 -I tools/fuzz.py --seconds 90 --corpus "$F/corpus" --crashes "$F/crashes" --junit "$F/fuzz.xml"
 ```
 
 Release builds use one command line:

@@ -2,9 +2,9 @@ name: fuzz-long
 on:
   workflow_dispatch:
     inputs:
-      fuzztime:
-        description: "Go duration for each target"
-        default: "30m"
+      seconds:
+        description: "Seconds for all targets together (each gets a third)"
+        default: "5400"
   schedule:
     - cron: "19 3 * * 0"
 permissions:
@@ -20,8 +20,8 @@ jobs:
           go-version-file: go.mod
       - name: Fuzz every target (JUnit XML, real time per target)
         env:
-          FUZZTIME: ${{ inputs.fuzztime || '30m' }}
-        run: python3 -I tools/fuzz.py "$FUZZTIME" "${{ runner.temp }}/fuzz-junit.xml"
+          SECONDS_ALL: ${{ inputs.seconds || '5400' }}
+        run: python3 -I tools/fuzz.py --seconds "$SECONDS_ALL" --corpus "${{ runner.temp }}/corpus" --crashes "${{ runner.temp }}/crashes" --junit "${{ runner.temp }}/fuzz-junit.xml"
       - name: Read the JUnit XML
         if: always()
         run: python3 -I tools/check_junit.py "${{ runner.temp }}/fuzz-junit.xml"
@@ -31,4 +31,5 @@ jobs:
           name: fuzz
           path: |
             ${{ runner.temp }}/fuzz-junit.xml
-            internal/**/testdata/fuzz
+            ${{ runner.temp }}/crashes
+            ${{ runner.temp }}/corpus

@@ -93,9 +93,9 @@ who already controls the namespace.
 ## How releases are signed
 
 Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`: it builds the archives from a clean tree twice and
-compares them, makes a signed build provenance attestation (`actions/attest-build-provenance`), verifies it for each
-archive, and creates the GitHub release with the archives, `sha256sums.txt`, the krew manifest and the attestation
-bundle. To check a download:
+compares them, makes a signed build provenance attestation (`actions/attest-build-provenance`) for each archive and each SBOM
+(one bundle per file, saved as `<file>.intoto.jsonl`), verifies each one, and creates the GitHub release with the
+archives, the SBOMs, `sha256sums.txt`, the krew manifest and the bundles. To check a download:
 
 ```bash
 gh attestation verify kubectl-helm_failed_v0.1.0_linux_amd64.tar.gz --repo zystem/kubectl-helm-failed

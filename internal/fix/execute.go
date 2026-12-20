@@ -54,7 +54,7 @@ func Execute(ctx context.Context, cs kubernetes.Interface, p *Plan, o Options) e
 	ns, name := p.Namespace, p.StatefulSet
 
 	for _, r := range p.Resizes {
-		fmt.Fprintf(o.Out, "expanding PVC %s to %s\n", r.PVC, r.To.String())
+		_, _ = fmt.Fprintf(o.Out, "expanding PVC %s to %s\n", r.PVC, r.To.String())
 		patch := fmt.Sprintf(`{"spec":{"resources":{"requests":{"storage":%q}}}}`, r.To.String())
 		if _, err := cs.CoreV1().PersistentVolumeClaims(ns).Patch(ctx, r.PVC, types.MergePatchType, []byte(patch), metav1.PatchOptions{}); err != nil {
 			return fmt.Errorf("expand PVC %s: %w", r.PVC, err)
@@ -73,11 +73,11 @@ func Execute(ctx context.Context, cs kubernetes.Interface, p *Plan, o Options) e
 		if err != nil {
 			return fmt.Errorf("wait for PVC %s to reach %s: %w", r.PVC, r.To.String(), err)
 		}
-		fmt.Fprintf(o.Out, "PVC %s is %s\n", r.PVC, r.To.String())
+		_, _ = fmt.Fprintf(o.Out, "PVC %s is %s\n", r.PVC, r.To.String())
 	}
 
 	if !p.TemplatesDiffer() {
-		fmt.Fprintln(o.Out, "the volumeClaimTemplates already have the new sizes: the StatefulSet is not touched")
+		_, _ = fmt.Fprintln(o.Out, "the volumeClaimTemplates already have the new sizes: the StatefulSet is not touched")
 		return nil
 	}
 
@@ -96,7 +96,7 @@ func Execute(ctx context.Context, cs kubernetes.Interface, p *Plan, o Options) e
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(o.Out, "backup of the StatefulSet: %s\n", path)
+	_, _ = fmt.Fprintf(o.Out, "backup of the StatefulSet: %s\n", path)
 
 	for i := range sts.Spec.VolumeClaimTemplates {
 		t := &sts.Spec.VolumeClaimTemplates[i]
@@ -109,7 +109,7 @@ func Execute(ctx context.Context, cs kubernetes.Interface, p *Plan, o Options) e
 	}
 
 	orphan := metav1.DeletePropagationOrphan
-	fmt.Fprintf(o.Out, "deleting StatefulSet %s/%s (--cascade=orphan)\n", ns, name)
+	_, _ = fmt.Fprintf(o.Out, "deleting StatefulSet %s/%s (--cascade=orphan)\n", ns, name)
 	if err := cs.AppsV1().StatefulSets(ns).Delete(ctx, name, metav1.DeleteOptions{PropagationPolicy: &orphan}); err != nil && !apierrors.IsNotFound(err) {
 		return fmt.Errorf("delete StatefulSet %s/%s: %w (backup: %s)", ns, name, err, path)
 	}
@@ -124,7 +124,7 @@ func Execute(ctx context.Context, cs kubernetes.Interface, p *Plan, o Options) e
 		return fmt.Errorf("wait for StatefulSet %s/%s to go away: %w\nthe backup is %s; when it is gone run: kubectl create -f %s (with the new sizes)", ns, name, err, path, path)
 	}
 
-	fmt.Fprintf(o.Out, "creating StatefulSet %s/%s with the new sizes\n", ns, name)
+	_, _ = fmt.Fprintf(o.Out, "creating StatefulSet %s/%s with the new sizes\n", ns, name)
 	if _, err := cs.AppsV1().StatefulSets(ns).Create(ctx, sts, metav1.CreateOptions{}); err != nil {
 		return fmt.Errorf("create StatefulSet %s/%s: %w\nthe StatefulSet is deleted, its Pods and PVCs are still there.\nthe backup is %s (it has the OLD sizes: change the storage requests in volumeClaimTemplates to the new ones first), then run:\n  kubectl create -f %s",
 			ns, name, err, path, path)
@@ -145,7 +145,7 @@ func Execute(ctx context.Context, cs kubernetes.Interface, p *Plan, o Options) e
 		if err != nil {
 			return fmt.Errorf("wait for %d ready replicas of StatefulSet %s/%s: %w", want, ns, name, err)
 		}
-		fmt.Fprintf(o.Out, "StatefulSet %s/%s has %d ready replicas\n", ns, name, want)
+		_, _ = fmt.Fprintf(o.Out, "StatefulSet %s/%s has %d ready replicas\n", ns, name, want)
 	}
 	return nil
 }
@@ -172,12 +172,12 @@ func writeBackup(dir, ns, name string, data []byte) (string, error) {
 	}
 	file := fmt.Sprintf("%s_%s_%s.yaml", ns, name, time.Now().UTC().Format("20060102T150405Z"))
 	path := filepath.Join(dir, file)
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // the directory is the user's own choice (--backup-dir); the file name is built from a namespace and a name, and O_EXCL refuses an existing file
 	if err != nil {
 		return "", fmt.Errorf("backup file: %w", err)
 	}
 	if _, err := f.Write(data); err != nil {
-		f.Close()
+		_ = f.Close()
 		return "", fmt.Errorf("backup file: %w", err)
 	}
 	if err := f.Close(); err != nil {

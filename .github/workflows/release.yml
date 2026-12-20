@@ -20,19 +20,90 @@ jobs:
         env:
           VERSION: ${{ github.ref_name }}
         run: python3 -I tools/release.py --version "$VERSION" --out "${{ runner.temp }}/dist" --check-reproducible
-      - name: Attest the provenance
-        id: attest
+      - name: Attest the provenance of the linux amd64 archive
+        id: attest-linux-amd64-archive
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: |
-            ${{ runner.temp }}/dist/*.tar.gz
-            ${{ runner.temp }}/dist/*.sbom.cdx.json
+          subject-path: ${{ runner.temp }}/dist/kubectl-helm_failed_${{ github.ref_name }}_linux_amd64.tar.gz
+      - name: Keep its bundle next to it as <file>.intoto.jsonl
+        env:
+          BUNDLE: ${{ steps.attest-linux-amd64-archive.outputs.bundle-path }}
+          FILE: ${{ runner.temp }}/dist/kubectl-helm_failed_${{ github.ref_name }}_linux_amd64.tar.gz
+        run: python3 -I tools/keep_bundle.py "$BUNDLE" "$FILE"
+      - name: Attest the provenance of the linux amd64 SBOM
+        id: attest-linux-amd64-sbom
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/dist/kubectl-helm_failed_${{ github.ref_name }}_linux_amd64.sbom.cdx.json
+      - name: Keep its bundle next to it as <file>.intoto.jsonl
+        env:
+          BUNDLE: ${{ steps.attest-linux-amd64-sbom.outputs.bundle-path }}
+          FILE: ${{ runner.temp }}/dist/kubectl-helm_failed_${{ github.ref_name }}_linux_amd64.sbom.cdx.json
+        run: python3 -I tools/keep_bundle.py "$BUNDLE" "$FILE"
+      - name: Attest the provenance of the linux arm64 archive
+        id: attest-linux-arm64-archive
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/dist/kubectl-helm_failed_${{ github.ref_name }}_linux_arm64.tar.gz
+      - name: Keep its bundle next to it as <file>.intoto.jsonl
+        env:
+          BUNDLE: ${{ steps.attest-linux-arm64-archive.outputs.bundle-path }}
+          FILE: ${{ runner.temp }}/dist/kubectl-helm_failed_${{ github.ref_name }}_linux_arm64.tar.gz
+        run: python3 -I tools/keep_bundle.py "$BUNDLE" "$FILE"
+      - name: Attest the provenance of the linux arm64 SBOM
+        id: attest-linux-arm64-sbom
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/dist/kubectl-helm_failed_${{ github.ref_name }}_linux_arm64.sbom.cdx.json
+      - name: Keep its bundle next to it as <file>.intoto.jsonl
+        env:
+          BUNDLE: ${{ steps.attest-linux-arm64-sbom.outputs.bundle-path }}
+          FILE: ${{ runner.temp }}/dist/kubectl-helm_failed_${{ github.ref_name }}_linux_arm64.sbom.cdx.json
+        run: python3 -I tools/keep_bundle.py "$BUNDLE" "$FILE"
+      - name: Attest the provenance of the darwin amd64 archive
+        id: attest-darwin-amd64-archive
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/dist/kubectl-helm_failed_${{ github.ref_name }}_darwin_amd64.tar.gz
+      - name: Keep its bundle next to it as <file>.intoto.jsonl
+        env:
+          BUNDLE: ${{ steps.attest-darwin-amd64-archive.outputs.bundle-path }}
+          FILE: ${{ runner.temp }}/dist/kubectl-helm_failed_${{ github.ref_name }}_darwin_amd64.tar.gz
+        run: python3 -I tools/keep_bundle.py "$BUNDLE" "$FILE"
+      - name: Attest the provenance of the darwin amd64 SBOM
+        id: attest-darwin-amd64-sbom
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/dist/kubectl-helm_failed_${{ github.ref_name }}_darwin_amd64.sbom.cdx.json
+      - name: Keep its bundle next to it as <file>.intoto.jsonl
+        env:
+          BUNDLE: ${{ steps.attest-darwin-amd64-sbom.outputs.bundle-path }}
+          FILE: ${{ runner.temp }}/dist/kubectl-helm_failed_${{ github.ref_name }}_darwin_amd64.sbom.cdx.json
+        run: python3 -I tools/keep_bundle.py "$BUNDLE" "$FILE"
+      - name: Attest the provenance of the darwin arm64 archive
+        id: attest-darwin-arm64-archive
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/dist/kubectl-helm_failed_${{ github.ref_name }}_darwin_arm64.tar.gz
+      - name: Keep its bundle next to it as <file>.intoto.jsonl
+        env:
+          BUNDLE: ${{ steps.attest-darwin-arm64-archive.outputs.bundle-path }}
+          FILE: ${{ runner.temp }}/dist/kubectl-helm_failed_${{ github.ref_name }}_darwin_arm64.tar.gz
+        run: python3 -I tools/keep_bundle.py "$BUNDLE" "$FILE"
+      - name: Attest the provenance of the darwin arm64 SBOM
+        id: attest-darwin-arm64-sbom
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/dist/kubectl-helm_failed_${{ github.ref_name }}_darwin_arm64.sbom.cdx.json
+      - name: Keep its bundle next to it as <file>.intoto.jsonl
+        env:
+          BUNDLE: ${{ steps.attest-darwin-arm64-sbom.outputs.bundle-path }}
+          FILE: ${{ runner.temp }}/dist/kubectl-helm_failed_${{ github.ref_name }}_darwin_arm64.sbom.cdx.json
+        run: python3 -I tools/keep_bundle.py "$BUNDLE" "$FILE"
       - name: Verify the attestation of every archive
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -I tools/verify_release.py "${{ runner.temp }}/dist" "${{ github.repository }}"
-      - name: Keep the attestation bundle next to the files
-        run: cp -- "${{ steps.attest.outputs.bundle-path }}" "${{ runner.temp }}/dist/kubectl-helm_failed.intoto.jsonl"
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

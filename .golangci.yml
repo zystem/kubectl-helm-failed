@@ -1,0 +1,22 @@
+# golangci-lint v2. The list of linters is explicit: nothing is on by default.
+# A finding is mended in the code. A //nolint needs its reason written next to it.
+version: "2"
+run:
+  timeout: 5m
+linters:
+  default: none
+  enable:
+    - govet
+    - staticcheck
+    - ineffassign
+    - errcheck
+    - gocyclo
+    - misspell
+    - unused
+    - gosec
+  settings:
+    gocyclo:
+      min-complexity: 30
+formatters:
+  enable:
+    - gofmt
