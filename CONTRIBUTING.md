@@ -71,6 +71,9 @@ D=$(dirname "$J")
 python3 -I tools/fuzz.py --seconds 90 --corpus "$D/corpus" --crashes "$D/crashes" --junit "$D/fuzz.xml"
 ```
 
+A plain `go build` keeps the debugging information. Only the release binaries are built with `-s -w`
+(`tools/release.py`), as the build command in the README shows.
+
 ## Conduct
 
 Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
@@ -81,7 +84,9 @@ Anyone with write access can make a release:
 
 1. A pull request dates the top entry of `CHANGELOG.md` (`## X.Y.Z - YYYY-MM-DD`); the release notes are this file.
 2. After it is merged, update `main`, then make an annotated tag on the merge commit and push it:
-   `git tag -a vX.Y.Z -m "vX.Y.Z"` and `git push origin vX.Y.Z`. (From the next release the tag is signed, `git tag -s`.)
+   `git tag -s vX.Y.Z -m "vX.Y.Z"`, check it with `git tag -v vX.Y.Z`, then `git push origin vX.Y.Z`. The tag is signed
+   with an SSH key (`git config gpg.format ssh`, `git config user.signingkey <public key file>`); the key and the check
+   for readers are in [SECURITY.md](SECURITY.md). (v0.1.0 and v0.1.1 are annotated, not signed.)
 3. The workflow `release.yml` builds the archives twice from a clean tree and compares them, makes a signed provenance
    attestation for each archive and each SBOM, saves each bundle next to its file as `<file>.intoto.jsonl`, verifies
    them with `tools/verify_release.py`, and creates the release.
