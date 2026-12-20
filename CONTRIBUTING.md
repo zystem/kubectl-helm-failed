@@ -16,7 +16,7 @@ Thank you for looking. This is a small tool with one maintainer; small, focused 
 1. Open an issue first for anything bigger than a small fix, so the idea can be agreed before you spend time.
 2. Fork, make a branch from `main`, make the change.
 3. Open a pull request against `main`. Every change goes through a pull request; `main` is protected by a
-   ruleset. The checks `test` and `govulncheck` must pass. The maintainer merges with squash.
+   ruleset. The checks `test` and `go-checks / govulncheck` must pass (also `go-checks / golangci-lint`, `fuzz / tools/fuzz.py`, `dco / Signed-off-by`). The maintainer merges with squash.
 4. Be ready to change the pull request after review.
 
 ## What an acceptable contribution looks like
@@ -34,7 +34,7 @@ Thank you for looking. This is a small tool with one maintainer; small, focused 
 Every commit must carry a `Signed-off-by: Your Name <your@email>` line, with the e-mail of the commit's author. It says
 that you have the right to submit the change under the project's MIT license, as in the
 [Developer Certificate of Origin](https://developercertificate.org/). Add it with `git commit -s`. The check `dco`
-fails a pull request that has a commit without it (`tools/check_dco.py`); commits of bots are skipped, and the
+fails a pull request that has a commit without it (the shared workflow `dco.yml` of `zystem/ci`); commits of bots are skipped, and the
 maintainer's web merge adds its own sign-off. To fix a missed one: `git commit --amend -s` or
 `git rebase --signoff main`, then push again.
 
@@ -87,8 +87,11 @@ Anyone with write access can make a release:
    `git tag -s vX.Y.Z -m "vX.Y.Z"`, check it with `git tag -v vX.Y.Z`, then `git push origin vX.Y.Z`. The tag is signed
    with an SSH key (`git config gpg.format ssh`, `git config user.signingkey <public key file>`); the key and the check
    for readers are in [SECURITY.md](SECURITY.md). (v0.1.0 and v0.1.1 are annotated, not signed.)
-3. The workflow `release.yml` builds the archives twice from a clean tree and compares them, makes a signed provenance
-   attestation for each archive and each SBOM, saves each bundle next to its file as `<file>.intoto.jsonl`, verifies
-   them with `tools/verify_release.py`, and creates the release.
-4. Check one download with `gh attestation verify <file> --repo zystem/kubectl-helm-failed`.
+3. The workflow `release.yml` builds the archives twice from a clean tree and compares them, then calls the shared
+   workflow `release-program.yml` of `zystem/ci` (pinned by commit hash). It makes a signed provenance attestation for
+   each file (bundle `<file>.intoto.jsonl`), an SPDX SBOM of the source, and `SHA256SUMS` signed with cosign
+   (`SHA256SUMS.sigstore.json`), verifies all of it, and creates the release. Not run yet: this has not made a release
+   of this project; the next tag is its first run.
+4. Check one download with
+   `gh attestation verify <file> --repo zystem/kubectl-helm-failed --signer-workflow zystem/ci/.github/workflows/release-program.yml`.
 

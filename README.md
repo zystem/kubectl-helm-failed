@@ -69,6 +69,8 @@ Check an archive before you use it (needs `gh`):
 gh attestation verify kubectl-helm_failed_v0.1.0_linux_amd64.tar.gz --repo zystem/kubectl-helm-failed
 ```
 
+For releases made after 0.1.1 add `--signer-workflow zystem/ci/.github/workflows/release-program.yml` (the signer is the shared workflow; not run yet, no such release exists).
+
 Each archive has a software bill of materials next to it (`<archive name without .tar.gz>.sbom.cdx.json`, CycloneDX, from release 0.1.1), attested the same way. Every archive and every SBOM has its own bundle next to it, `<file>.intoto.jsonl` (from the next release; the release 0.1.1 has one combined `kubectl-helm_failed.intoto.jsonl`).
 The attestation is GitHub's signed build provenance (SLSA Build L2 at most; L3 was not checked).
 Two builds of the same commit give the same archives (checked in CI).

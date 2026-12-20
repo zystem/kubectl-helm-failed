@@ -85,7 +85,7 @@ lose the StatefulSet definition.
 | Delete without a way back | the backup is written (and checked for errors) before the delete; a failed create prints the path and command | `TestExecute`, `TestExecuteCreateFailsAfterDelete` |
 | PVC does not grow | the wait times out before anything destructive happens | `TestExecuteTimesOutWhenPVCDoesNotGrow` |
 | Tampered release file | archives are built reproducibly and attested; verification is documented | `tools/release.py`, `.github/workflows/release.yml` |
-| Known-vulnerable dependency | `govulncheck` on every change and weekly, Dependabot, CodeQL | workflows `govulncheck`, `codeql`, `dependabot.yml` |
+| Known-vulnerable dependency | `govulncheck` on every change and weekly, Dependabot, CodeQL | workflows `go-checks` (shared, `zystem/ci`), `codeql`, `dependabot.yml` |
 
 The gaps are the ones in "You cannot expect": the storage driver, a crash in the middle of a repair, and an attacker
 who already controls the namespace.
@@ -93,19 +93,25 @@ who already controls the namespace.
 ## How releases are signed
 
 Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`: it builds the archives from a clean tree twice and
-compares them, makes a signed build provenance attestation (`actions/attest-build-provenance`) for each archive and each SBOM
-(one bundle per file, saved as `<file>.intoto.jsonl`), verifies each one, and creates the GitHub release with the
-archives, the SBOMs, `sha256sums.txt`, the krew manifest and the bundles. To check a download:
+compares them, and calls the shared workflow `release-program.yml` of `zystem/ci` (pinned by commit hash). That workflow
+makes a signed build provenance attestation for each archive, each CycloneDX SBOM and the krew manifest (one bundle per
+file, `<file>.intoto.jsonl`), an SPDX SBOM of the source with its attestation, and one `SHA256SUMS` signed with cosign
+(`SHA256SUMS.sigstore.json`); it verifies all of it and creates the GitHub release. The signer of the attestations is
+that shared workflow. To check a download:
 
 ```bash
-gh attestation verify kubectl-helm_failed_v0.1.0_linux_amd64.tar.gz --repo zystem/kubectl-helm-failed
+gh attestation verify kubectl-helm_failed_v0.1.0_linux_amd64.tar.gz --repo zystem/kubectl-helm-failed \
+  --signer-workflow zystem/ci/.github/workflows/release-program.yml
 ```
+
+Not run: this has not made a release of this project yet (v0.1.0 and v0.1.1 were made by the earlier workflow of this
+repository, which attested with its own identity; the plain `gh attestation verify ... --repo` above works on those).
 
 Each archive has a CycloneDX software bill of materials (`*.sbom.cdx.json`: the Go version and every module the binary is
 built from, with versions and `go.sum` hashes), made by `tools/release.py` the same way on every build and attested like
 the archives.
 
-The level is SLSA Build L2 at most; L3 was not checked.
+The level is SLSA Build L2 (the files are built by this repository's own job); L3 was not checked.
 
 ## Policies
 
@@ -130,7 +136,7 @@ never printed or passed on a command line. GitHub secret scanning with push prot
 
 - **Threshold:** any known vulnerability that the code reaches (`govulncheck` reports it) must be fixed, whatever its
   severity; a vulnerability that the code does not call is fixed by the next update and is not a release blocker.
-- **Enforcement:** the `govulncheck` check is required for every change to `main` and a finding fails it. A release is
+- **Enforcement:** the `go-checks / govulncheck` check (shared workflow of `zystem/ci`) is required for every change to `main` and a finding fails it. A release is
   built only from a commit whose checks passed. Malicious or unexpected dependencies show up as changes in `go.mod` and
   `go.sum` in the pull request, which Dependabot and the maintainer review.
 - **Licenses:** only OSI-approved licenses (permissive or weak copyleft) are accepted for dependencies.

@@ -1,0 +1,16 @@
+name: go-checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "37 5 * * 1"
+permissions:
+  contents: read
+jobs:
+  go-checks:
+    permissions:
+      contents: read
+    uses: zystem/ci/.github/workflows/go-checks.yml@cb5dca8982178801a4f1a679f706a5150badbf60 # v0.1.1
+    with:
+      govulncheck-version: v1.11.0
