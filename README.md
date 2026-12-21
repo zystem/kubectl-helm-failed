@@ -179,8 +179,8 @@ Three Go fuzz targets cover them: `FuzzDecode`, `FuzzShort` (`internal/helmrel`)
 (`internal/fix`). `go test` replays their seeds and saved crashes. One script runs all of them:
 `python3 -I tools/fuzz.py --seconds N --corpus DIR --crashes DIR [--cache DIR] --junit FILE` (the corpus and the crashes are kept in the
 given folders; `--cache` is where the Go build and module caches go, a folder that may be wiped at any time; the result is JUnit XML, one case per target with the seconds really run). CI runs it for 180 seconds in
-all on every change; the workflow `fuzz-long` runs it for 5400 seconds (30 minutes for each target) every week. That
-weekly run starts with an empty corpus every time; a run that keeps its corpus is being set up on another runner. The first run found a real fault: `Short` could cut a character in two.
+all on every change. The long run is on the maintainer's Buildbot, every week (Saturday 06:00 UTC, 5400 seconds, with the corpus kept between runs); its
+first run passed on 2026-12-21 (3 targets, 3603 of 3600 seconds, no crash). The workflow `fuzz-long` stays for a manual run only (it has no schedule). The first run found a real fault: `Short` could cut a character in two.
 
 ## Security
 
