@@ -5,8 +5,6 @@ on:
       seconds:
         description: "Seconds for all targets together (each gets a third)"
         default: "5400"
-  schedule:
-    - cron: "19 3 * * 0"
 permissions:
   contents: read
 jobs:
