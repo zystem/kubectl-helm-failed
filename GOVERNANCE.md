@@ -33,7 +33,7 @@ either maintainer. What each one needs, and where it is:
 |---|---|---|
 | create and close issues, label and answer | write access | either |
 | review and merge a pull request | write access; the required checks pass (the ruleset on `main`: `test`, `govulncheck`, `analyze`, `dco`) | either |
-| make a release | write access to push a tag `vX.Y.Z`; the workflow `release.yml` builds from a clean tree, attests every file with its own identity (the run's OIDC token) and creates the release; the steps are in the section "Releasing" of [CONTRIBUTING.md](CONTRIBUTING.md) | either |
+| make a release | write access to push a tag `vX.Y.Z`; the workflow `release.yml` builds from a clean tree and calls the shared `release-program.yml` of `zystem/ci`, which attests every file with its own identity (the run's OIDC token) and creates the release; the steps are in the section "Releasing" of [CONTRIBUTING.md](CONTRIBUTING.md) | either |
 | update the dependencies | Dependabot opens the pull requests; merge them | either |
 | change the settings of the repository, the rulesets, the security settings, give or take access | admin | the owner only (a personal repository has no role between write and owner) |
 | read private vulnerability reports | admin or security manager | the owner only; see [SECURITY.md](SECURITY.md) |

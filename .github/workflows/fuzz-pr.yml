@@ -1,0 +1,16 @@
+name: fuzz-pr
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  fuzz:
+    permissions:
+      contents: read
+    uses: zystem/ci/.github/workflows/fuzz-pr-go.yml@cb5dca8982178801a4f1a679f706a5150badbf60 # v0.1.1
+    with:
+      seconds: 180
+      # cache: true fails in zystem/ci v0.1.1 (hashFiles('src/./go.sum')); switch it on with the fixed version
+      cache: false
