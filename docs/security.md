@@ -104,8 +104,11 @@ gh attestation verify kubectl-helm_failed_v0.1.0_linux_amd64.tar.gz --repo zyste
   --signer-workflow zystem/ci/.github/workflows/release-program.yml
 ```
 
-Not run: this has not made a release of this project yet (v0.1.0 and v0.1.1 were made by the earlier workflow of this
-repository, which attested with its own identity; the plain `gh attestation verify ... --repo` above works on those).
+Run on 2026-12-26 for v0.1.2, the first release made by the shared workflow: the command above, with `--signer-workflow`,
+passed on `kubectl-helm_failed_v0.1.2_linux_amd64.tar.gz`, and the SHA-256 of the file is the one in `SHA256SUMS`. Not run:
+the same check on the other archives and on the SBOM files, and the cosign check of `SHA256SUMS.sigstore.json`. v0.1.0 and
+v0.1.1 were made by the earlier workflow of this repository, which attested with its own identity; the plain
+`gh attestation verify ... --repo` works on those.
 
 Each archive has a CycloneDX software bill of materials (`*.sbom.cdx.json`: the Go version and every module the binary is
 built from, with versions and `go.sum` hashes), made by `tools/release.py` the same way on every build and attested like

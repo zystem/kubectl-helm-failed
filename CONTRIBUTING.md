@@ -86,12 +86,12 @@ Anyone with write access can make a release:
 2. After it is merged, update `main`, then make an annotated tag on the merge commit and push it:
    `git tag -s vX.Y.Z -m "vX.Y.Z"`, check it with `git tag -v vX.Y.Z`, then `git push origin vX.Y.Z`. The tag is signed
    with an SSH key (`git config gpg.format ssh`, `git config user.signingkey <public key file>`); the key and the check
-   for readers are in [SECURITY.md](SECURITY.md). (v0.1.0 and v0.1.1 are annotated, not signed.)
+   for readers are in [SECURITY.md](SECURITY.md). (v0.1.0 and v0.1.1 are annotated, not signed; v0.1.2 is the first signed tag.)
 3. The workflow `release.yml` builds the archives twice from a clean tree and compares them, then calls the shared
    workflow `release-program.yml` of `zystem/ci` (pinned by commit hash). It makes a signed provenance attestation for
    each file (bundle `<file>.intoto.jsonl`), an SPDX SBOM of the source, and `SHA256SUMS` signed with cosign
-   (`SHA256SUMS.sigstore.json`), verifies all of it, and creates the release. Not run yet: this has not made a release
-   of this project; the next tag is its first run.
+   (`SHA256SUMS.sigstore.json`), verifies all of it, and creates the release. It made v0.1.2 (run on 2026-12-26);
+   the checks after it are in [docs/security.md](docs/security.md).
 4. Check one download with
    `gh attestation verify <file> --repo zystem/kubectl-helm-failed --signer-workflow zystem/ci/.github/workflows/release-program.yml`.
 
