@@ -40,7 +40,7 @@ compatible inside one minor version, so an upgrade is replacing the binary (or `
 
 ## Verifying a release tag
 
-From the release after v0.1.1 the release tag is signed with the maintainer's SSH key. The tags v0.1.0 and v0.1.1 are
+From v0.1.2 on the release tag is signed with the maintainer's SSH key. The tags v0.1.0 and v0.1.1 are
 annotated but **not** signed. The public key (ED25519, fingerprint `SHA256:lW4afK66UsIcTD4xXiwz2vutEsLvEYqYk+pTx+MuPHo`):
 
 ```
@@ -53,15 +53,15 @@ Save that line as `allowed_signers`, fetch the tags, and check one:
 git -c gpg.ssh.allowedSignersFile=allowed_signers tag -v vX.Y.Z
 ```
 
-A good tag prints a line like this (taken from a throwaway test tag on 2026-12-20, not from a release; the part
-after it is the tag's own text):
+A good tag prints a line like this (the first line of the output for the release tag v0.1.2, run on 2026-12-26; the
+part after it is the tag's own text):
 
 ```
 Good "git" signature for zystem@users.noreply.github.com with ED25519 key SHA256:lW4afK66UsIcTD4xXiwz2vutEsLvEYqYk+pTx+MuPHo
 ```
 
-Not run: the check on a real release tag, because no signed release exists yet. The release files have their own
-signed provenance (see the README).
+Run on the real tag v0.1.2 on 2026-12-26 (the line above). The release files have their own signed provenance (see the
+README).
 
 ## What the tool touches
 

@@ -69,9 +69,9 @@ Check an archive before you use it (needs `gh`):
 gh attestation verify kubectl-helm_failed_v0.1.0_linux_amd64.tar.gz --repo zystem/kubectl-helm-failed
 ```
 
-For releases made after 0.1.1 add `--signer-workflow zystem/ci/.github/workflows/release-program.yml` (the signer is the shared workflow; not run yet, no such release exists).
+For releases made after 0.1.1 add `--signer-workflow zystem/ci/.github/workflows/release-program.yml` (the signer is the shared workflow; v0.1.2 is the first such release, checked on `linux_amd64` on 2026-12-26).
 
-Each archive has a software bill of materials next to it (`<archive name without .tar.gz>.sbom.cdx.json`, CycloneDX, from release 0.1.1), attested the same way. Every archive and every SBOM has its own bundle next to it, `<file>.intoto.jsonl` (from the next release; the release 0.1.1 has one combined `kubectl-helm_failed.intoto.jsonl`).
+Each archive has a software bill of materials next to it (`<archive name without .tar.gz>.sbom.cdx.json`, CycloneDX, from release 0.1.1), attested the same way. Every archive and every SBOM has its own bundle next to it, `<file>.intoto.jsonl` (from release 0.1.2; the release 0.1.1 has one combined `kubectl-helm_failed.intoto.jsonl`). From 0.1.2 the checksum file is `SHA256SUMS`, signed with cosign (`SHA256SUMS.sigstore.json`), instead of `sha256sums.txt`..
 The attestation is GitHub's signed build provenance (SLSA Build L2 at most; L3 was not checked).
 Two builds of the same commit give the same archives (checked in CI).
 
@@ -158,6 +158,10 @@ numbered list); not fixable ones are not in the menu.
   SHA-256 of the `linux_amd64` archive against `sha256sums.txt`; `gh attestation verify` on it (exit 0, it prints
   nothing when it is not run in a terminal); `kubectl krew install --manifest-url=...` and `kubectl helm-failed version`
   (printed `v0.1.0` and the commit), then `kubectl krew uninstall`. Only `linux_amd64` was installed.
+- Run on release v0.1.2 (2026-12-26): the release workflow (the shared one of `zystem/ci`, all jobs green); the signature of the
+  tag (`git tag -v`, good); `gh attestation verify --repo ... --signer-workflow zystem/ci/.github/workflows/release-program.yml`
+  on the `linux_amd64` archive (exit 0); its SHA-256 against `SHA256SUMS`. Not run: the other three archives, the SBOM
+  files, the cosign check of `SHA256SUMS.sigstore.json`, `kubectl krew install` from the v0.1.2 manifest.
 - **Not run**: the fzf menu, a PVC in Pending, a StorageClass without expansion on a real cluster (unit tests
   only), the macOS and arm64 archives, submission to the krew index.
 - `govulncheck ./...` with Go 1.26.12 (the version in `go.mod`) and `golang.org/x/net` v0.65.0: no vulnerabilities (2026-12-16).
