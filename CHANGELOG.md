@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.2 - 2026-12-25
+
+- Release files are now built and signed by the shared release workflow of `zystem/ci`: a signed provenance attestation
+  for each file (`<file>.intoto.jsonl`), one signed `SHA256SUMS` (replaces `sha256sums.txt`), an SPDX SBOM of the source
+  next to the CycloneDX one of each archive. The tag is signed with an SSH key. Verify with
+  `gh attestation verify <file> --repo zystem/kubectl-helm-failed --signer-workflow zystem/ci/.github/workflows/release-program.yml`.
+- Built with Go 1.27.5 and `k8s.io/client-go` 0.38.0 (fixes called vulnerabilities of the Go standard library found by
+  `govulncheck`). No change in what the plugin does.
+- Fuzzing: one script (`tools/fuzz.py`) for every run; the long run moved to the maintainer's Buildbot.
+
 ## 0.1.1 - 2026-12-17
 
 - Release archives now come with a software bill of materials (CycloneDX 1.5, one file per archive, attested like the
