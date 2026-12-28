@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=kubectl helm-failed
-Comment=Repair a Helm release that failed on a StatefulSet volume size change
-Exec=kubectl-helm-failed
-Icon=kubectl-helm-failed
-Terminal=true
-Categories=Utility;ConsoleOnly;

@@ -20,20 +20,6 @@ jobs:
         env:
           VERSION: ${{ github.ref_name }}
         run: python3 -I tools/release.py --version "$VERSION" --out "${{ runner.temp }}/dist" --check-reproducible
-      # the deb, rpm and AppImage are made from the binaries inside the archives (never built again) by
-      # tools/package.py of zystem/ci; this checkout is the same commit as the `uses:` below (checked in ci.yml)
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: zystem/ci
-          ref: 65abc5d0d9ff159c28c8cafa42d6d30c6a44d706 # v0.1.3
-          path: ci
-          persist-credentials: false
-      - name: Tools of the packages (pinned, checked by SHA-256)
-        run: python3 -I ci/tools/package.py tools --dir "${{ runner.temp }}/package-tools" --kinds "deb rpm appimage" --platforms "linux/amd64 linux/arm64"
-      - name: Packages (deb, rpm, AppImage), each made twice
-        env:
-          VERSION: ${{ github.ref_name }}
-        run: python3 -I tools/packages.py --ci ci --dist "${{ runner.temp }}/dist" --version "$VERSION" --tools "${{ runner.temp }}/package-tools"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
@@ -52,7 +38,4 @@ jobs:
       files: |
         kubectl-helm_failed_*.tar.gz
         kubectl-helm_failed_*.sbom.cdx.json
-        kubectl-helm-failed_*.deb
-        kubectl-helm-failed-*.rpm
-        kubectl-helm-failed-*.AppImage
         helm-failed.yaml
