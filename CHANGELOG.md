@@ -1,10 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.1.3 - 2026-12-28
 
 - Each release carries a deb, an rpm and an AppImage for linux amd64 and arm64, made from the same binary as the
-  archive (see "Install from a package" in the README). Not run on GitHub yet: the next release is the first run of
-  the packaging steps.
+  archive (see "Install from a package" in the README). The deb and the rpm were made and installed by hand on a test
+  build; the AppImage and the arm64 packages were not run before this release.
+- A second maintainer's public key can sign release tags (`docs/allowed_signers`).
+- The shared workflows are called at `zystem/ci` v0.1.3. The weekly long fuzz run is on the maintainer's CiNim.
+- No change in what the plugin does.
 
 ## 0.1.2 - 2026-12-25
 
