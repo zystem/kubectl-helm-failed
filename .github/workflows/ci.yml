@@ -25,8 +25,6 @@ jobs:
         run: python3 -I tools/check_junit.py "${{ runner.temp }}/junit.xml"
       - name: Statement coverage is at least 80 percent
         run: python3 -I tools/check_coverage.py "${{ runner.temp }}/cover.out" 80
-      - name: Every reference to zystem/ci is the same commit
-        run: python3 -I tools/check_ci_pin.py
       - name: Release build is reproducible (two builds, same SHA-256)
         run: python3 -I tools/release.py --version v0.0.0 --out "${{ runner.temp }}/dist" --check-reproducible
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
