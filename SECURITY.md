@@ -50,7 +50,7 @@ annotated but **not** signed. Two keys may sign a release, one for each maintain
 
 Both public keys are in [docs/allowed_signers](docs/allowed_signers). The owner's line is tied to the name
 `zystem@users.noreply.github.com`; the second line has the name `*`, which matches any signer name, so for it the check
-proves the key and not a name. Save the file, fetch the tags, and check one:
+proves the key and not a name, and the option `namespaces="git"`, which limits the key to git signatures. Save the file, fetch the tags, and check one:
 
 ```bash
 git -c gpg.ssh.allowedSignersFile=docs/allowed_signers tag -v vX.Y.Z
