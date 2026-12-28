@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Each release carries a deb, an rpm and an AppImage for linux amd64 and arm64, made from the same binary as the
+  archive (see "Install from a package" in the README). Not run on GitHub yet: the next release is the first run of
+  the packaging steps.
+
 ## 0.1.2 - 2026-12-25
 
 - Release files are now built and signed by the shared release workflow of `zystem/ci`: a signed provenance attestation
