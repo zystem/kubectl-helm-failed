@@ -1,0 +1,25 @@
+# The deb and the rpm of kubectl-helm-failed, made by tools/package.py of zystem/ci.
+# ${BUILD_DIR}, ${VERSION} and ${ARCH} are filled in by that tool before nfpm runs.
+name: kubectl-helm-failed
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: utils
+priority: optional
+maintainer: zystem <zystem@users.noreply.github.com>
+description: |
+  kubectl plugin that repairs a Helm release that failed on a StatefulSet volume size change.
+  Run it as `kubectl helm-failed`.
+homepage: https://github.com/zystem/kubectl-helm-failed
+license: MIT
+contents:
+  # the package is named with a hyphen (a deb or rpm name cannot have an underscore);
+  # kubectl finds a plugin by the file name kubectl-helm_failed on PATH
+  - src: ${BUILD_DIR}/kubectl-helm-failed
+    dst: /usr/bin/kubectl-helm_failed
+    file_info:
+      mode: 0755
+  - src: LICENSE
+    dst: /usr/share/doc/kubectl-helm-failed/LICENSE
+    file_info:
+      mode: 0644

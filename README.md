@@ -62,6 +62,7 @@ step, because your values live in your deploy tool.
 | krew index (`kubectl krew install helm-failed`) | not yet: the plugin is not submitted to the krew index |
 | archive from the GitHub release (linux and macOS, amd64 and arm64), put `kubectl-helm_failed` on `PATH` | the release carries signed provenance; `gh attestation verify` passed on `linux_amd64` on 2026-12-17 |
 | `go install github.com/zystem/kubectl-helm-failed/cmd/kubectl-helm_failed@v0.1.0` | works with Go 1.26 |
+| deb, rpm or AppImage from the GitHub release (linux amd64 and arm64) | planned for the release after 0.1.2, see "Install from a package"; not released yet |
 
 Check an archive before you use it (needs `gh`):
 
@@ -76,6 +77,28 @@ The attestation is GitHub's signed build provenance (SLSA Build L2 at most; L3 w
 Two builds of the same commit give the same archives (checked in CI).
 
 kubectl finds the binary `kubectl-helm_failed` and runs it as `kubectl helm-failed`.
+
+### Install from a package
+
+From the release after 0.1.2 each release is meant to carry, for linux amd64 and arm64, a deb, an rpm and an AppImage
+(`kubectl-helm-failed_<version>_<arch>.deb`, `kubectl-helm-failed-<version>-1.<arch>.rpm`,
+`kubectl-helm-failed-<version>-<x86_64 or aarch64>.AppImage`). They hold the same binary as the archive, and each has its
+provenance bundle and a line in the signed `SHA256SUMS`. Download one, check it as above, then:
+
+```bash
+sudo dpkg -i kubectl-helm-failed_<version>_amd64.deb
+sudo rpm -i kubectl-helm-failed-<version>-1.x86_64.rpm
+```
+
+Both put the binary at `/usr/bin/kubectl-helm_failed`, where kubectl finds it (`kubectl helm-failed version`). The
+AppImage is one file: `chmod +x` it and run it, or copy it to a folder on `PATH` under the name `kubectl-helm_failed`,
+so that kubectl finds it as a plugin.
+
+Not run: nothing of this is in a release yet. Made by hand on 2026-12-28 from the archives of a test build: the deb and
+the rpm (each twice, the same bytes), `dpkg -i` in an Ubuntu 24.04 container and `rpm -i` in a Fedora 42 container,
+then `kubectl-helm_failed version` ran. The AppImage was **not** made on this machine (a handler for AppImages on the
+host stops `appimagetool`); the first release run on GitHub is its first run. The arm64 packages and `apt` or `dnf`
+repositories are not run (there is no repository: a package is a file you download).
 
 ## Try it
 
