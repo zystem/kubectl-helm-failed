@@ -40,18 +40,24 @@ compatible inside one minor version, so an upgrade is replacing the binary (or `
 
 ## Verifying a release tag
 
-From v0.1.2 on the release tag is signed with the maintainer's SSH key. The tags v0.1.0 and v0.1.1 are
-annotated but **not** signed. The public key (ED25519, fingerprint `SHA256:lW4afK66UsIcTD4xXiwz2vutEsLvEYqYk+pTx+MuPHo`):
+From v0.1.2 on the release tag is signed with a maintainer's SSH key. The tags v0.1.0 and v0.1.1 are
+annotated but **not** signed. Two keys may sign a release, one for each maintainer (ED25519):
 
-```
-zystem@users.noreply.github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHPp5WWSw0xFjlzPEtln90NY8dc7MUvkun/14yTINPM/
-```
+| Maintainer | Fingerprint |
+|---|---|
+| owner | `SHA256:lW4afK66UsIcTD4xXiwz2vutEsLvEYqYk+pTx+MuPHo` |
+| second maintainer, [@Juliesergienko](https://github.com/Juliesergienko) | `SHA256:CJ6sDaGpNVxXxgfEprcfe2dzmDGtEaJmmhc2vsnVSgU` |
 
-Save that line as `allowed_signers`, fetch the tags, and check one:
+Both public keys are in [docs/allowed_signers](docs/allowed_signers). The owner's line is tied to the name
+`zystem@users.noreply.github.com`; the second line has the name `*`, which matches any signer name, so for it the check
+proves the key and not a name. Save the file, fetch the tags, and check one:
 
 ```bash
-git -c gpg.ssh.allowedSignersFile=allowed_signers tag -v vX.Y.Z
+git -c gpg.ssh.allowedSignersFile=docs/allowed_signers tag -v vX.Y.Z
 ```
+
+Not run: no tag has been signed with the second key yet, so it has not been checked with `git tag -v`; the first tag
+signed with it is verified before it is relied on. The tag v0.1.2 was checked with the owner's key (above).
 
 A good tag prints a line like this (the first line of the output for the release tag v0.1.2, run on 2026-12-26; the
 part after it is the tag's own text):
