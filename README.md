@@ -58,20 +58,21 @@ step, because your values live in your deploy tool.
 
 | Way | Status |
 |---|---|
-| krew: `kubectl krew install --manifest-url=https://github.com/zystem/kubectl-helm-failed/releases/download/v0.1.0/helm-failed.yaml` | the manifest is a release file; installed from this URL on 2026-12-17 |
+| krew: `kubectl krew install --manifest-url=https://github.com/zystem/kubectl-helm-failed/releases/download/v0.1.3/helm-failed.yaml` | the manifest is a release file; installed from this URL on 2026-12-29 (v0.1.3) |
 | krew index (`kubectl krew install helm-failed`) | not yet: the plugin is not submitted to the krew index |
 | archive from the GitHub release (linux and macOS, amd64 and arm64), put `kubectl-helm_failed` on `PATH` | the release carries signed provenance; `gh attestation verify` passed on `linux_amd64` on 2026-12-17 |
-| `go install github.com/zystem/kubectl-helm-failed/cmd/kubectl-helm_failed@v0.1.0` | works with Go 1.26 |
+| `go install github.com/zystem/kubectl-helm-failed/cmd/kubectl-helm_failed@v0.1.3` | works with Go 1.26 |
 
 Check an archive before you use it (needs `gh`):
 
 ```bash
-gh attestation verify kubectl-helm_failed_v0.1.0_linux_amd64.tar.gz --repo zystem/kubectl-helm-failed
+gh attestation verify kubectl-helm_failed_v0.1.3_linux_amd64.tar.gz --repo zystem/kubectl-helm-failed \
+  --signer-workflow zystem/ci/.github/workflows/release-program.yml
 ```
 
-For releases made after 0.1.1 add `--signer-workflow zystem/ci/.github/workflows/release-program.yml` (the signer is the shared workflow; v0.1.2 is the first such release, checked on `linux_amd64` on 2026-12-26).
+The `--signer-workflow` flag is for releases made after 0.1.1; for 0.1.0 and 0.1.1 leave it out (the signer is the shared workflow; v0.1.2 is the first such release, checked on `linux_amd64` on 2026-12-26, and v0.1.3 on 2026-12-29).
 
-Each archive has a software bill of materials next to it (`<archive name without .tar.gz>.sbom.cdx.json`, CycloneDX, from release 0.1.1), attested the same way. Every archive and every SBOM has its own bundle next to it, `<file>.intoto.jsonl` (from release 0.1.2; the release 0.1.1 has one combined `kubectl-helm_failed.intoto.jsonl`). From 0.1.2 the checksum file is `SHA256SUMS`, signed with cosign (`SHA256SUMS.sigstore.json`), instead of `sha256sums.txt`..
+Each archive has a software bill of materials next to it (`<archive name without .tar.gz>.sbom.cdx.json`, CycloneDX, from release 0.1.1), attested the same way. Every archive and every SBOM has its own bundle next to it, `<file>.intoto.jsonl` (from release 0.1.2; the release 0.1.1 has one combined `kubectl-helm_failed.intoto.jsonl`). From 0.1.2 the checksum file is `SHA256SUMS`, signed with cosign (`SHA256SUMS.sigstore.json`), instead of `sha256sums.txt`.
 The attestation is GitHub's signed build provenance (SLSA Build L2 at most; L3 was not checked).
 Two builds of the same commit give the same archives (checked in CI).
 
@@ -162,6 +163,11 @@ numbered list); not fixable ones are not in the menu.
   tag (`git tag -v`, good); `gh attestation verify --repo ... --signer-workflow zystem/ci/.github/workflows/release-program.yml`
   on the `linux_amd64` archive (exit 0); its SHA-256 against `SHA256SUMS`. Not run: the other three archives, the SBOM
   files, the cosign check of `SHA256SUMS.sigstore.json`, `kubectl krew install` from the v0.1.2 manifest.
+- Run on release v0.1.3 (2026-12-29): the release workflow (all jobs green, 21 assets); the signature of the tag (`git tag -v`
+  with `docs/allowed_signers`, good); `gh attestation verify --repo ... --signer-workflow ...` on the `linux_amd64` archive
+  (exit 0); its SHA-256 against `SHA256SUMS` and against the krew manifest; `kubectl krew install --manifest-url=.../v0.1.3/helm-failed.yaml`
+  and `kubectl helm-failed version` (printed `v0.1.3` and the commit), then `kubectl krew uninstall`. Not run: the other three
+  archives, the SBOM files, the cosign check of `SHA256SUMS.sigstore.json`, a tag signed with the second maintainer's key.
 - **Not run**: the fzf menu, a PVC in Pending, a StorageClass without expansion on a real cluster (unit tests
   only), the macOS and arm64 archives, submission to the krew index.
 - `govulncheck ./...` with Go 1.26.12 (the version in `go.mod`) and `golang.org/x/net` v0.65.0: no vulnerabilities (2026-12-16).
