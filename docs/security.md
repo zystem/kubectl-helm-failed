@@ -104,7 +104,7 @@ gh attestation verify kubectl-helm_failed_v0.1.3_linux_amd64.tar.gz --repo zyste
   --signer-workflow zystem/ci/.github/workflows/release-program.yml
 ```
 
-Run on 2026-12-29 for v0.1.3 (same result as for v0.1.2 on 2026-12-26), a release made by the shared workflow, the first release made by the shared workflow: the command above, with `--signer-workflow`,
+Run on 2026-12-29 for v0.1.3 (same result as for v0.1.2 on 2026-12-26, the first release made by the shared workflow): the command above, with `--signer-workflow`,
 passed on `kubectl-helm_failed_v0.1.2_linux_amd64.tar.gz`, and the SHA-256 of the file is the one in `SHA256SUMS`. Not run:
 the same check on the other archives and on the SBOM files, and the cosign check of `SHA256SUMS.sigstore.json`. v0.1.0 and
 v0.1.1 were made by the earlier workflow of this repository, which attested with its own identity; the plain
